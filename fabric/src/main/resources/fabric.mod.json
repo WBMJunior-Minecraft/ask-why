@@ -1,0 +1,36 @@
+{
+    "schemaVersion": 1,
+    "id": "${mod_id}",
+    "version": "${version}",
+    "name": "${mod_name}",
+    "description": "${description}",
+    "authors": [
+        "${mod_author}",
+        "${mod_coauthor}"
+    ],
+    "icon": "assets/askwhy/icon.png",
+    "contact": {
+        "homepage": "https://github.com/WBMJunior-Minecraft/ask-why",
+        "sources": "https://github.com/WBMJunior-Minecraft/ask-why",
+        "issues": "https://github.com/WBMJunior-Minecraft/ask-why/issues"
+    },
+    "license": "${license}",
+    "environment": "*",
+    "entrypoints": {
+        "main": [
+            "net.wbmjunior.askwhy.fabric.AskWhyFabric"
+        ],
+        "client": [
+            "net.wbmjunior.askwhy.fabric.AskWhyFabricClient"
+        ]
+    },
+    "mixins": [
+        "${mod_id}.mixins.json"
+    ],
+    "depends": {
+        "fabricloader": ">=${fabric_loader_version}",
+        "fabric-api": "*",
+        "minecraft": "${fabric_minecraft_range}",
+        "java": ">=${java_version}"
+    }
+}

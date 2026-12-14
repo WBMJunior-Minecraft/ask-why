@@ -1,0 +1,33 @@
+# Ask Why
+
+When something in your world won't work, look at it and press **Y**. Ask Why tells you, in plain words, why.
+
+- **Bed:** "Can't sleep: a monster is nearby: Creeper", and the monster glows. Also daytime, too far, blocked, occupied, and how many players need to sleep.
+- **Crops and plants:** too dark (with the light level and where it comes from), not on farmland, dry farmland, fully grown, and how long the next stage usually takes.
+- **Farmland:** wet or dry, and where the nearest water would need to be.
+- **Monster spawn spots:** look at the floor of a dark room and see whether monsters can spawn there: the floor block, the room above it, block light, sky light (with the chance right now), peaceful, the biome, and the 24-block rule around players and world spawn.
+- **Animals:** baby and when it grows up, bred recently and when it can again, in love, partner nearby, what it eats.
+- **Villagers:** no job, no workstation, out of stock and when it restocks, hungry (food points out of 12), free beds within reach.
+- **Redstone:** where the power comes from (marked with particles), why a piston won't move, a locked repeater or hopper, and why a lamp or door is off.
+
+The answer shows in a small panel at the top of the screen. Things it points at glow or get a particle marker.
+
+## Servers and vanilla players
+
+Ask Why does its checks on the server, so the answers are always right for that world. Players without the mod can type `/askwhy` and get the same answer in chat.
+
+Server settings are in `config/askwhy-server.properties`: range, which subjects are on, whether `/askwhy` is allowed, whether answers name other players, and whether slime chunks are mentioned.
+
+## What it won't do
+
+Ask Why never changes how the game works, and it never tells you things you couldn't find out yourself. No X-ray, and no peeking at future random rolls.
+
+## Versions
+
+Minecraft 26.4, on Fabric (with Fabric API) and NeoForge.
+
+## Authors
+
+Wesley and Claude. Licensed under LGPL-3.0 (see LICENSE.md).
+
+Nothing in this world is permanent, but truths like math clearly are. I hope you see the order of our universe and realize its creator is intentional. He desires a relationship with you. Jesus loves you, died for you, and lives again that you can live again free from the chains of evil. He has transformed my life, I pray He transforms yours. God bless!
