@@ -49,6 +49,8 @@ public final class AskWhyClient {
     /** The glow runs on its own clock, so looking over at a glowing mob doesn't switch it off. */
     private static int glowTicksLeft;
     private static boolean expanded;
+    /** Set when a press is used; while the key stays down, the keyboard's repeat presses are ignored. */
+    private static boolean pressUsed;
     private static @Nullable Vec3 askedFrom;
     private static @Nullable Vec3 askedLook;
     private static final Set<Integer> GLOWING = new HashSet<>();
@@ -80,7 +82,7 @@ public final class AskWhyClient {
     }
 
     static int glowTicks() {
-        return Math.max(ClientConfig.glowSeconds, ClientConfig.panelSeconds) * 20;
+        return ClientConfig.glowSeconds * 20;
     }
 
     /** True while the Ask Why key is held down. */
@@ -133,7 +135,7 @@ public final class AskWhyClient {
     }
 
     public static boolean glows(int entityId) {
-        return (ticksLeft > 0 || glowTicksLeft > 0) && GLOWING.contains(entityId);
+        return glowTicksLeft > 0 && GLOWING.contains(entityId);
     }
 
     public static void onClientTick(Minecraft mc) {
@@ -152,8 +154,13 @@ public final class AskWhyClient {
         }
         if (answer == null && glowTicksLeft == 0 && !GLOWING.isEmpty()) GLOWING.clear();
         if (ClientTest.enabled()) ClientTest.tick(mc);
+        if (!holding()) pressUsed = false;
         while (ask != null && ask.consumeClick()) {
             if (mc.player == null) continue;
+            // Holding the key makes the keyboard send repeat presses. Only a fresh press asks again,
+            // so looking around while holding keeps the first answer up.
+            if (pressUsed) continue;
+            pressUsed = true;
             Answer shown = answer;
             if (shown != null && ticksLeft > FADE && !expanded && shownLines(shown, false).size() < shown.lines().size()) {
                 // A second press on the same thing opens the details instead of asking again.

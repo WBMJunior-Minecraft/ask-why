@@ -10,7 +10,7 @@ When something in your world won't work, look at it and press **Y**. Ask Why tel
 - **Villagers:** no job, no workstation, out of stock and when it restocks, hungry (food points out of 12), free beds within reach.
 - **Redstone:** where the power comes from (marked with particles), why a piston won't move, a locked repeater or hopper, and why a lamp or door is off.
 
-The answer shows in a small panel at the top of the screen with just the problems. Press **Y** again to see every detail. Things it points at glow or get a particle marker. Hold **Y** to keep the panel open; once you let go it closes after a few seconds, or as soon as you look away or walk off. Glowing mobs stay lit a little longer so you can go find them.
+The answer shows in a small panel at the top of the screen with just the problems. Press **Y** again to see every detail. Things it points at glow or get a particle marker. Hold **Y** to keep the panel open on that answer while you look around; once you let go it closes after a few seconds, or as soon as you look away or walk off. Glowing mobs stay lit for 5 seconds after you let go.
 
 Panel settings are in `config/askwhy-client.properties`: how long it stays up, how long mobs glow, whether it closes when you look away, and whether it shows every detail straight away.
 
@@ -30,6 +30,6 @@ Minecraft 26.4, on Fabric (with Fabric API) and NeoForge.
 
 ## Authors
 
-Wesley and Claude. Licensed under LGPL-3.0 (see LICENSE.md).
+WBMJunior and Claude. Licensed under LGPL-3.0 (see LICENSE.md).
 
 Nothing in this world is permanent, but truths like math clearly are. I hope you see the order of our universe and realize its creator is intentional. He desires a relationship with you. Jesus loves you, died for you, and lives again that you can live again free from the chains of evil. He has transformed my life, I pray He transforms yours. God bless!
