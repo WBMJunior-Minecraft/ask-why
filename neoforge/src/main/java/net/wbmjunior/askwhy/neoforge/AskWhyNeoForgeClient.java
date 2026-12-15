@@ -20,6 +20,7 @@ import net.wbmjunior.askwhy.network.ClientNetwork;
 @Mod(value = AskWhy.MOD_ID, dist = Dist.CLIENT)
 public final class AskWhyNeoForgeClient {
     public AskWhyNeoForgeClient(IEventBus modBus) {
+        net.wbmjunior.askwhy.config.ClientConfig.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
         modBus.addListener((RegisterKeyMappingsEvent event) -> {
             KeyMapping.Category category = new KeyMapping.Category(AskWhyClient.CATEGORY_ID);
             event.registerCategory(category);

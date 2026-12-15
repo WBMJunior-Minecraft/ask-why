@@ -10,7 +10,9 @@ When something in your world won't work, look at it and press **Y**. Ask Why tel
 - **Villagers:** no job, no workstation, out of stock and when it restocks, hungry (food points out of 12), free beds within reach.
 - **Redstone:** where the power comes from (marked with particles), why a piston won't move, a locked repeater or hopper, and why a lamp or door is off.
 
-The answer shows in a small panel at the top of the screen. Things it points at glow or get a particle marker.
+The answer shows in a small panel at the top of the screen with just the problems. Press **Y** again to see every detail. Things it points at glow or get a particle marker. The panel closes after a few seconds, or as soon as you look away or walk off.
+
+Panel settings are in `config/askwhy-client.properties`: how long it stays up, whether it closes when you look away, and whether it shows every detail straight away.
 
 ## Servers and vanilla players
 
