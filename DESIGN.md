@@ -1,6 +1,6 @@
 # Ask Why: design and list of checks
 
-Working draft, Dec 14, 2026. Minecraft 26.4, Fabric and NeoForge. Authors: Wesley and Claude. LGPL-3.0.
+Working draft, Dec 14, 2026. Minecraft 26.4, Fabric and NeoForge. Authors: WBMJunior and Claude. LGPL-3.0.
 Mod id `askwhy` (Modrinth slugs `ask-why` and `askwhy` were both free on Dec 14).
 
 ## What Ask Why is
@@ -60,21 +60,23 @@ Rate limit: one question per player every 10 ticks, to keep a held key from floo
   `showSlimeChunks` (true: spawn answers say when a spot is in a slime chunk).
 
 Client: the keybind (Controls screen, default Y) and `config/askwhy-client.properties`:
-- Holding the key keeps the panel and the glow up with no time limit (0.1.2, after Wesley's Dec 15
-  test, where the glow was too short). The timers below start when the key is let go.
+- Holding the key keeps the panel and the glow up with no time limit (0.1.2, after WBMJunior's Dec 15
+  test, where the glow was too short). The timers below start when the key is let go. While the key
+  is held, the keyboard's repeat presses are ignored, so it keeps the first answer (0.1.3).
 - `panelSeconds` (default 6, 1 to 60): how long the panel stays up after you let go.
-- `glowSeconds` (default 15, 1 to 120, never shorter than panelSeconds): how long marked mobs glow.
-  The glow keeps going after the panel closes, so you can turn and find the mob.
+- `glowSeconds` (default 5, 1 to 120): how long marked mobs keep glowing after you let go. It runs on
+  its own timer, so looking away closes the panel but not the glow (WBMJunior's Dec 15 round 2: 15 was
+  too much, about 5 after release).
 - `closeWhenLookingAway` (true): the panel closes once you look more than 25 degrees away from
   where you were looking when you let go, or walk more than 3 blocks. The glow stays.
 - `showDetails` (false): the short panel shows only the problems (or one good line when nothing
   is wrong) and a gray "Press Y again for N more" line; pressing the key again on the same thing
   opens every line. true shows every line straight away.
 
-Panel (0.1.1, after Wesley's Dec 14 test, where he found it too big and open too long): at most
+Panel (0.1.1, after WBMJunior's Dec 14 test, where he found it too big and open too long): at most
 220 wide, top centre, fades out in under half a second.
 
-Monster glow when a bed refuses you: Ask Why owns this. Wesley asked for Polish to drop its sleep_blockers
+Monster glow when a bed refuses you: Ask Why owns this. WBMJunior asked for Polish to drop its sleep_blockers
 module (Dec 14), so the overlap note further down is settled.
 
 ## List of checks
@@ -98,7 +100,7 @@ Mirrors `AbstractBedBlock.useWithoutItem` and `ServerPlayer.startSleepInBed`, in
 | Info: Your spawn point is / isn't set here | `canSetSpawn`, respawn data |
 | Info: Time since you last slept, and that phantoms start after 3 in-game days | `TIME_SINCE_REST` stat |
 
-Overlap with Clarity (now Polish): Polish had a sleep-blocker glow. On Dec 14 Wesley said to
+Overlap with Clarity (now Polish): Polish had a sleep-blocker glow. On Dec 14 WBMJunior said to
 remove it from Polish and keep it in Ask Why, so Ask Why alone explains why a bed refuses you.
 
 ### Crops and plants (status 1)
@@ -193,10 +195,10 @@ dry farmland, glass floor, torch-lit spot, dark room, repeater with no input, pi
 obsidian, dust from a redstone block, adult, baby and lonely animals, a villager) and checks the
 answers, the glow and particle markers, the ray-cast, the packet and the chat text. It passes on
 Fabric and NeoForge 26.4. The on-screen panel and the key could not be tested in the cloud (the
-26.4 game window can't open without a graphics card), so they wait for Wesley's test.
-Wesley gets Fabric and NeoForge jars for 26.4 to try before anything is published.
+26.4 game window can't open without a graphics card), so they wait for WBMJunior's test.
+WBMJunior gets Fabric and NeoForge jars for 26.4 to try before anything is published.
 
-## Open questions for Wesley (none block the 0.1 build)
+## Open questions for WBMJunior (none block the 0.1 build)
 
 - Repo: WBMJunior-Minecraft/ask-why, created only on his yes.
 - Default key **Y** (free in vanilla 26.4). Fine, or another?

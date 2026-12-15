@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 (test build, not published)
+
+- Holding Y no longer asks again about whatever you look at next. The keyboard's repeat presses are ignored, so the first answer stays up until you let go. Let go and press again to ask about something else.
+- Glowing mobs now stay lit for 5 seconds after you let go of Y (was 15). The glow no longer follows the panel's timer.
+- A glowSeconds=15 left over from 0.1.2 is moved to 5.
+
 ## 0.1.2 (test build, not published)
 
 - Hold Y to keep the panel open as long as you like. When you let go, the 6 second timer and the look-away close start from there.
