@@ -68,6 +68,12 @@ final class SelfTest {
             server.setDifficulty(Difficulty.NORMAL, true);
             BlockPos spawn = level.getRespawnData().pos();
             o = new BlockPos(spawn.getX(), 200, spawn.getZ());
+            // Keep the scene's chunks loaded from the start: mobs aren't saved away when the fake
+            // player's chunks load slowly (a fresh world on NeoForge did this in CI), and an earlier
+            // run's mobs are loaded in time to be cleared before building.
+            for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
+                for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
+                    level.setChunkForced(cx, cz, true);
             player = join(server);
             player.setGameMode(GameType.SURVIVAL);
             player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
@@ -115,11 +121,6 @@ final class SelfTest {
     private static BlockPos dustEnd() { return o.offset(-3, 1, -9); }
 
     private static void build() {
-        // Keep the scene's chunks loaded, so mobs aren't saved away when the fake player's
-        // chunks load slowly (a fresh world on NeoForge did this in CI).
-        for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
-            for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
-                level.setChunkForced(cx, cz, true);
         // Clear what an earlier run left behind, so a reused world starts clean.
         level.getEntitiesOfClass(Entity.class, new net.minecraft.world.phys.AABB(o).inflate(16, 8, 16),
                 e -> !(e instanceof net.minecraft.world.entity.player.Player)).forEach(Entity::discard);

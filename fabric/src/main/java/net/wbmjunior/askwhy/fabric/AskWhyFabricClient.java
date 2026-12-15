@@ -16,6 +16,7 @@ import net.wbmjunior.askwhy.network.ClientNetwork;
 public final class AskWhyFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        net.wbmjunior.askwhy.config.ClientConfig.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
         KeyMappingHelper.registerKeyMapping(AskWhyClient.createKey(KeyMapping.Category.register(AskWhyClient.CATEGORY_ID)));
         ClientPlayNetworking.registerGlobalReceiver(AnswerPayload.TYPE, (payload, context) -> AskWhyClient.onAnswer(payload));
         ClientNetwork.Holder.instance = new ClientNetwork() {

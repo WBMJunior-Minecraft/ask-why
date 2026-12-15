@@ -59,8 +59,19 @@ Rate limit: one question per player every 10 ticks, to keep a held key from floo
   `showOtherPlayersNames` (false: villager and animal answers never name other players),
   `showSlimeChunks` (true: spawn answers say when a spot is in a slime chunk).
 
-Client: the keybind (Controls screen, default Y). In 0.1 the panel shows for 10 seconds and
-glow is always on; a client settings file (`panelSeconds`, `glow`) is planned, not built.
+Client: the keybind (Controls screen, default Y) and `config/askwhy-client.properties`:
+- `panelSeconds` (default 6, 1 to 60): how long the panel stays up while you keep looking.
+- `closeWhenLookingAway` (true): the panel and the glow close once you look more than 25 degrees
+  away from where you asked, or walk more than 3 blocks.
+- `showDetails` (false): the short panel shows only the problems (or one good line when nothing
+  is wrong) and a gray "Press Y again for N more" line; pressing the key again on the same thing
+  opens every line. true shows every line straight away.
+
+Panel (0.1.1, after Wesley's Dec 14 test, where he found it too big and open too long): at most
+220 wide, top centre, fades out in under half a second.
+
+Monster glow when a bed refuses you: Ask Why owns this. Wesley asked for Polish to drop its sleep_blockers
+module (Dec 14), so the overlap note further down is settled.
 
 ## List of checks
 
@@ -83,11 +94,8 @@ Mirrors `AbstractBedBlock.useWithoutItem` and `ServerPlayer.startSleepInBed`, in
 | Info: Your spawn point is / isn't set here | `canSetSpawn`, respawn data |
 | Info: Time since you last slept, and that phantoms start after 3 in-game days | `TIME_SINCE_REST` stat |
 
-Overlap with Clarity: Clarity's `info.sleep_blockers` makes the same monsters glow when the bed
-refuses you. Ask Why is the explain-why mod, Clarity the passive client polish, so:
-Clarity's sleep_blockers should list `askwhy` in its "steps aside for" list, and Ask Why does
-not hook the bed itself (it only answers when asked). If both are installed nothing breaks; the
-monsters simply glow from both.
+Overlap with Clarity (now Polish): Polish had a sleep-blocker glow. On Dec 14 Wesley said to
+remove it from Polish and keep it in Ask Why, so Ask Why alone explains why a bed refuses you.
 
 ### Crops and plants (status 1)
 
