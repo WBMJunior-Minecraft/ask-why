@@ -60,9 +60,13 @@ Rate limit: one question per player every 10 ticks, to keep a held key from floo
   `showSlimeChunks` (true: spawn answers say when a spot is in a slime chunk).
 
 Client: the keybind (Controls screen, default Y) and `config/askwhy-client.properties`:
-- `panelSeconds` (default 6, 1 to 60): how long the panel stays up while you keep looking.
-- `closeWhenLookingAway` (true): the panel and the glow close once you look more than 25 degrees
-  away from where you asked, or walk more than 3 blocks.
+- Holding the key keeps the panel and the glow up with no time limit (0.1.2, after Wesley's Dec 15
+  test, where the glow was too short). The timers below start when the key is let go.
+- `panelSeconds` (default 6, 1 to 60): how long the panel stays up after you let go.
+- `glowSeconds` (default 15, 1 to 120, never shorter than panelSeconds): how long marked mobs glow.
+  The glow keeps going after the panel closes, so you can turn and find the mob.
+- `closeWhenLookingAway` (true): the panel closes once you look more than 25 degrees away from
+  where you were looking when you let go, or walk more than 3 blocks. The glow stays.
 - `showDetails` (false): the short panel shows only the problems (or one good line when nothing
   is wrong) and a gray "Press Y again for N more" line; pressing the key again on the same thing
   opens every line. true shows every line straight away.
