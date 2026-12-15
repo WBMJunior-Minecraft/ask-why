@@ -46,6 +46,8 @@ public final class AskWhyClient {
 
     private static @Nullable Answer answer;
     private static int ticksLeft;
+    /** The glow runs on its own clock, so looking over at a glowing mob doesn't switch it off. */
+    private static int glowTicksLeft;
     private static boolean expanded;
     private static @Nullable Vec3 askedFrom;
     private static @Nullable Vec3 askedLook;
@@ -56,6 +58,7 @@ public final class AskWhyClient {
     public static void onAnswer(AnswerPayload payload) {
         answer = payload.answer();
         ticksLeft = showTicks();
+        glowTicksLeft = glowTicks();
         expanded = ClientConfig.showDetails;
         rememberWhereAsked(Minecraft.getInstance());
         GLOWING.clear();
@@ -65,6 +68,7 @@ public final class AskWhyClient {
     public static void clear() {
         answer = null;
         ticksLeft = 0;
+        glowTicksLeft = 0;
         expanded = false;
         askedFrom = null;
         askedLook = null;
@@ -73,6 +77,15 @@ public final class AskWhyClient {
 
     static int showTicks() {
         return ClientConfig.panelSeconds * 20;
+    }
+
+    static int glowTicks() {
+        return Math.max(ClientConfig.glowSeconds, ClientConfig.panelSeconds) * 20;
+    }
+
+    /** True while the Ask Why key is held down. */
+    static boolean holding() {
+        return ask != null && ask.isDown();
     }
 
     private static void rememberWhereAsked(Minecraft mc) {
@@ -120,12 +133,24 @@ public final class AskWhyClient {
     }
 
     public static boolean glows(int entityId) {
-        return ticksLeft > 0 && GLOWING.contains(entityId);
+        return (ticksLeft > 0 || glowTicksLeft > 0) && GLOWING.contains(entityId);
     }
 
     public static void onClientTick(Minecraft mc) {
-        if (ticksLeft > FADE && ClientConfig.closeWhenLookingAway && lookedAway(mc)) ticksLeft = FADE;
-        if (ticksLeft > 0 && --ticksLeft == 0) clear();
+        if (answer != null && holding()) {
+            // Held down: the panel and the glow stay until the key is let go, then the timer starts.
+            ticksLeft = Math.max(ticksLeft, showTicks());
+            glowTicksLeft = Math.max(glowTicksLeft, glowTicks());
+            rememberWhereAsked(mc);
+        } else if (ticksLeft > FADE && ClientConfig.closeWhenLookingAway && lookedAway(mc)) {
+            ticksLeft = FADE;
+        }
+        if (glowTicksLeft > 0) glowTicksLeft--;
+        if (ticksLeft > 0 && --ticksLeft == 0) {
+            answer = null;
+            expanded = false;
+        }
+        if (answer == null && glowTicksLeft == 0 && !GLOWING.isEmpty()) GLOWING.clear();
         if (ClientTest.enabled()) ClientTest.tick(mc);
         while (ask != null && ask.consumeClick()) {
             if (mc.player == null) continue;

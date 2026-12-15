@@ -13,6 +13,8 @@ import java.util.Properties;
 public final class ClientConfig {
     /** Seconds the panel stays up when you keep looking at the same thing. */
     public static int panelSeconds = 6;
+    /** Seconds marked mobs keep glowing, even after the panel closes. Never shorter than panelSeconds. */
+    public static int glowSeconds = 15;
     /** Close the panel early once you look away or walk off. */
     public static boolean closeWhenLookingAway = true;
     /** Show every line straight away, not only the problems. */
@@ -31,18 +33,21 @@ public final class ClientConfig {
             }
         }
         panelSeconds = Math.max(1, Math.min(60, parseInt(props.getProperty("panelSeconds"), 6)));
+        glowSeconds = Math.max(1, Math.min(120, parseInt(props.getProperty("glowSeconds"), 15)));
         closeWhenLookingAway = parseBool(props.getProperty("closeWhenLookingAway"), true);
         showDetails = parseBool(props.getProperty("showDetails"), false);
 
         Properties out = new Properties();
         out.setProperty("panelSeconds", Integer.toString(panelSeconds));
+        out.setProperty("glowSeconds", Integer.toString(glowSeconds));
         out.setProperty("closeWhenLookingAway", Boolean.toString(closeWhenLookingAway));
         out.setProperty("showDetails", Boolean.toString(showDetails));
         try {
             Files.createDirectories(configDir);
             try (Writer writer = Files.newBufferedWriter(file)) {
-                out.store(writer, "Ask Why panel. panelSeconds: how long it stays up (1 to 60). "
-                        + "closeWhenLookingAway: close it once you look away or walk off. "
+                out.store(writer, "Ask Why panel. Hold the key to keep it open. panelSeconds: how long it stays up after you let go (1 to 60). "
+                        + "glowSeconds: how long marked mobs glow (1 to 120, never shorter than panelSeconds). "
+                        + "closeWhenLookingAway: close the panel once you look away or walk off (the glow stays). "
                         + "showDetails: show every line at once instead of only the problems (press the key again to see the rest).");
             }
         } catch (IOException e) {
