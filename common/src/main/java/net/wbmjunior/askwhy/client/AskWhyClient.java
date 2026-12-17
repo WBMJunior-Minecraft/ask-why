@@ -36,8 +36,10 @@ public final class AskWhyClient {
         return ask;
     }
 
-    private static final int MAX_WIDTH = 220;
-    private static final int PAD = 4;
+    private static final int MAX_WIDTH = 240;
+    private static final int PAD = 5;
+    /** Room for the mark in front of each reason. */
+    private static final int MARK_WIDTH = 11;
     /** Ticks the panel takes to fade out. */
     private static final int FADE = 8;
     /** Looking more than this far away (in degrees) from where you asked closes the panel. */
@@ -186,48 +188,128 @@ public final class AskWhyClient {
 
     public static void render(GuiGraphicsExtractor g) {
         Answer shown = answer;
-        Minecraft mc = Minecraft.getInstance();
         if (shown == null || ticksLeft <= 0) return;
+        int alpha = ticksLeft < FADE ? Math.max(8, ticksLeft * 255 / FADE) : 255;
+        drawPanel(g, shown, shownLines(shown, expanded), alpha);
+        rendered = true;
+    }
+
+    /** Colour of the panel's accent and status line. */
+    static int statusColor(Answer shown) {
+        if (shown.blocked()) return 0xFF5555;
+        if (shown.slowed()) return 0xFFAA00;
+        if (shown.fine()) return 0x55FF55;
+        return 0xAAAAAA;
+    }
+
+    static @Nullable Component statusText(Answer shown) {
+        if (shown.blocked()) return T.t("panel.status.blocked", "Not working");
+        if (shown.slowed()) return T.t("panel.status.slowed", "Working, but slowed");
+        if (shown.fine()) return T.t("panel.status.fine", "Working");
+        return null;
+    }
+
+    private record Row(FormattedCharSequence text, @Nullable FormattedCharSequence mark, int color) {}
+
+    /**
+     * Draws the answer panel: a picture and name on top with a coloured status under the name,
+     * a thin rule, the reasons with their marks in a column of their own, then the hint for more.
+     */
+    static void drawPanel(GuiGraphicsExtractor g, Answer shown, List<Line> lines, int alpha) {
+        Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
-        int width = Math.min(MAX_WIDTH, g.guiWidth() - 20);
-        List<FormattedCharSequence> rows = new ArrayList<>();
-        List<Integer> colors = new ArrayList<>();
-        int textWidth = font.width(shown.title());
-        List<Line> lines = shownLines(shown, expanded);
+        float scale = Math.max(0.5f, Math.min(2f, ClientConfig.scalePercent / 100f));
+        int screenW = Math.round(g.guiWidth() / scale);
+        int maxW = Math.max(80, Math.min(MAX_WIDTH, screenW - 8));
+
+        boolean icon = ClientConfig.showIcon && !shown.icon().isEmpty();
+        int textX = icon ? PAD + 20 : PAD;
+        Component status = statusText(shown);
+        int accent = statusColor(shown);
+
         int hidden = shown.lines().size() - lines.size();
+        int markW = MARK_WIDTH;
+        int wrapW = maxW - PAD * 2 - markW;
+        List<Row> rows = new ArrayList<>();
+        int contentW = Math.max(font.width(shown.title()) + textX - PAD, status == null ? 0 : font.width(status) + textX - PAD);
         for (Line line : lines) {
-            Component text = Component.literal(AskWhy.symbol(line.kind()) + " ").withStyle(AskWhy.color(line.kind())).append(line.text());
-            for (FormattedCharSequence row : font.split(text, width - PAD * 2)) {
-                rows.add(row);
-                colors.add(line.kind() == Line.Kind.INFO ? 0xFFAAAAAA : 0xFFFFFFFF);
-                textWidth = Math.max(textWidth, font.width(row));
+            Component mark = Component.literal(AskWhy.symbol(line.kind())).withStyle(AskWhy.color(line.kind()));
+            int color = line.kind() == Line.Kind.INFO ? 0xAAAAAA : 0xFFFFFF;
+            boolean first = true;
+            for (FormattedCharSequence part : font.split(line.text(), wrapW)) {
+                rows.add(new Row(part, first ? mark.getVisualOrderText() : null, color));
+                contentW = Math.max(contentW, markW + font.width(part));
+                first = false;
             }
         }
+        List<FormattedCharSequence> footer = new ArrayList<>();
         if (hidden > 0) {
             String key = ask == null ? "Y" : ask.getTranslatedKeyMessage().getString();
-            Component more = T.t("more", "Press %s again for %s more", key, hidden);
-            for (FormattedCharSequence row : font.split(more, width - PAD * 2)) {
-                rows.add(row);
-                colors.add(0xFF888888);
-                textWidth = Math.max(textWidth, font.width(row));
+            for (FormattedCharSequence part : font.split(T.t("more", "Press %s again for %s more", key, hidden), maxW - PAD * 2)) {
+                footer.add(part);
+                contentW = Math.max(contentW, font.width(part));
             }
         }
-        int boxW = Math.min(width, textWidth + PAD * 2);
-        int boxH = PAD * 2 + font.lineHeight + 2 + rows.size() * (font.lineHeight + 1);
-        int x = (g.guiWidth() - boxW) / 2;
+
+        int lineH = font.lineHeight + 1;
+        int headerH = icon ? 18 : (status == null ? font.lineHeight : font.lineHeight * 2 + 1);
+        int w = Math.min(maxW, contentW + PAD * 2);
+        int h = PAD + headerH + PAD;
+        if (!rows.isEmpty()) h += 3 + rows.size() * lineH;
+        if (!footer.isEmpty()) h += 2 + footer.size() * lineH;
+        h += PAD - 1;
+
+        int x = switch (ClientConfig.position) {
+            case TOP_LEFT -> 4;
+            case TOP_RIGHT -> screenW - w - 4;
+            default -> (screenW - w) / 2;
+        };
         int y = 4;
-        int alpha = ticksLeft < FADE ? Math.max(8, ticksLeft * 255 / FADE) : 255;
-        int bg = (Math.min(alpha, 0xD0) << 24) | 0x100010;
-        int border = shown.blocked() ? 0xFF5555 : 0x55FF55;
-        g.fill(x, y, x + boxW, y + boxH, bg);
-        g.outline(x, y, boxW, boxH, (alpha << 24) | border);
-        int ty = y + PAD;
-        g.text(font, shown.title(), x + PAD, ty, (alpha << 24) | 0xFFFF55, true);
-        ty += font.lineHeight + 2;
-        for (int i = 0; i < rows.size(); i++) {
-            g.text(font, rows.get(i), x + PAD, ty, (alpha << 24) | (colors.get(i) & 0xFFFFFF), true);
-            ty += font.lineHeight + 1;
+
+        g.pose().pushMatrix();
+        g.pose().scale(scale, scale);
+
+        // Background, rounded by leaving the corner pixels out.
+        int bgAlpha = Math.round(ClientConfig.backgroundPercent * 2.55f * alpha / 255f);
+        int bg = (bgAlpha << 24) | 0x0C0C14;
+        g.fill(x + 1, y, x + w - 1, y + h, bg);
+        g.fill(x, y + 1, x + 1, y + h - 1, bg);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 1, bg);
+        // Border: a quiet frame with the status colour along the top.
+        int frame = (Math.min(alpha, 0x60) << 24) | 0x8080A0;
+        g.fill(x + 1, y + h - 1, x + w - 1, y + h, frame);
+        g.fill(x, y + 2, x + 1, y + h - 1, frame);
+        g.fill(x + w - 1, y + 2, x + w, y + h - 1, frame);
+        int top = (alpha << 24) | accent;
+        g.fill(x + 1, y, x + w - 1, y + 1, top);
+        g.fill(x, y + 1, x + w, y + 2, (Math.min(alpha, 0x70) << 24) | accent);
+
+        int cy = y + PAD + 1;
+        if (icon && alpha >= 128) g.item(shown.icon(), x + PAD, cy);
+        int titleY = icon ? (status == null ? cy + 4 : cy) : cy;
+        g.text(font, shown.title(), x + textX, titleY, (alpha << 24) | 0xFFFFFF, true);
+        if (status != null) {
+            int statusY = icon ? cy + 9 : cy + font.lineHeight + 1;
+            g.text(font, status, x + textX, statusY, (alpha << 24) | accent, true);
         }
-        rendered = true;
+        cy += headerH + PAD - 1;
+
+        if (!rows.isEmpty()) {
+            g.fill(x + PAD, cy, x + w - PAD, cy + 1, (Math.min(alpha, 0x40) << 24) | 0xFFFFFF);
+            cy += 3;
+            for (Row row : rows) {
+                if (row.mark() != null) g.text(font, row.mark(), x + PAD, cy, alpha << 24 | 0xFFFFFF, true);
+                g.text(font, row.text(), x + PAD + markW, cy, (alpha << 24) | row.color(), true);
+                cy += lineH;
+            }
+        }
+        if (!footer.isEmpty()) {
+            cy += 2;
+            for (FormattedCharSequence part : footer) {
+                g.text(font, part, x + PAD, cy, (alpha << 24) | 0x808080, false);
+                cy += lineH;
+            }
+        }
+        g.pose().popMatrix();
     }
 }

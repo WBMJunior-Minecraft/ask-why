@@ -22,6 +22,9 @@
         ],
         "client": [
             "net.wbmjunior.askwhy.fabric.AskWhyFabricClient"
+        ],
+        "modmenu": [
+            "net.wbmjunior.askwhy.fabric.AskWhyModMenu"
         ]
     },
     "mixins": [
@@ -32,5 +35,8 @@
         "fabric-api": "*",
         "minecraft": "${fabric_minecraft_range}",
         "java": ">=${java_version}"
+    },
+    "suggests": {
+        "modmenu": "*"
     }
 }

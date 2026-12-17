@@ -10,9 +10,9 @@ When something in your world won't work, look at it and press **Y**. Ask Why tel
 - **Villagers:** no job, no workstation, out of stock and when it restocks, hungry (food points out of 12), free beds within reach.
 - **Redstone:** where the power comes from (marked with particles), why a piston won't move, a locked repeater or hopper, and why a lamp or door is off.
 
-The answer shows in a small panel at the top of the screen with just the problems. Press **Y** again to see every detail. Things it points at glow or get a particle marker. Hold **Y** to keep the panel open on that answer while you look around; once you let go it closes after a few seconds, or as soon as you look away or walk off. Glowing mobs stay lit for 5 seconds after you let go.
+The answer shows in a small panel at the top of the screen: a picture of the block or mob, its name, whether it is working, slowed or not working, and just the problems. Press **Y** again to see every detail. Things it points at glow or get a particle marker. Hold **Y** to keep the panel open on that answer while you look around; once you let go it closes after a few seconds, or as soon as you look away or walk off. Glowing mobs stay lit for 5 seconds after you let go.
 
-Panel settings are in `config/askwhy-client.properties`: how long it stays up, how long mobs glow, whether it closes when you look away, and whether it shows every detail straight away.
+Panel settings open from Mod Menu (Fabric) or the Mods list (NeoForge): where the panel sits (top, top left, top right), its size, how dark its background is, whether it shows the picture, how long it stays up, how long mobs glow, whether it closes when you look away, whether it shows every detail straight away, and the key. Mod Menu is optional; the same settings are in `config/askwhy-client.properties`.
 
 ## Servers and vanilla players
 

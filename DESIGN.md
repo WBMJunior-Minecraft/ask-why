@@ -198,9 +198,12 @@ Fabric and NeoForge 26.4. The on-screen panel and the key could not be tested in
 26.4 game window can't open without a graphics card), so they wait for WBMJunior's test.
 WBMJunior gets Fabric and NeoForge jars for 26.4 to try before anything is published.
 
-## Open questions for WBMJunior (none block the 0.1 build)
+## Decided with WBMJunior
 
-- Repo: WBMJunior-Minecraft/ask-why, created only on his yes.
-- Default key **Y** (free in vanilla 26.4). Fine, or another?
-- Survival gating: free key for everyone (default), or an optional "Lens" item that must be
-  held, for servers that want it earned?
+- Repo: WBMJunior-Minecraft/ask-why (created Dec 14 on his yes).
+- Key: **Y** stays the default ("given the name Ask Why", Dec 17).
+- No "Lens" item: the key works for everyone (Dec 17).
+- Settings: in-game screen through Mod Menu (Fabric) and the Mods list (NeoForge), built from vanilla
+  option buttons, so no extra config library is needed (Dec 17).
+- Panel: brought toward a Jade-like look (picture, name, status, reasons); own code, Jade is a look
+  reference only (Dec 17).

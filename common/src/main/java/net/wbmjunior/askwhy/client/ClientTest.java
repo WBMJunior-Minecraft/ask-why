@@ -26,8 +26,13 @@ public final class ClientTest {
     public static void tick(Minecraft mc) {
         if (done || mc.player == null || mc.level == null) return;
         inWorld++;
+        String setup = System.getenv("ASKWHY_CLIENTTEST_SETUP");
+        if (inWorld == 60 && setup != null) {
+            // Optional scene for screenshots, run as the (op) test player: commands split by ";".
+            for (String command : setup.split(";")) mc.player.connection.sendCommand(command.strip());
+        }
         if (inWorld == 100) {
-            mc.player.setXRot(90);
+            if (setup == null) mc.player.setXRot(90);
             before = AskWhyClient.current();
             KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(AskWhyClient.DEFAULT_KEY));
         } else if (inWorld == 160) {
@@ -44,7 +49,16 @@ public final class ClientTest {
                 AskWhy.LOG.error("ASKWHY CLIENTTEST FAILED: {}", problem);
             }
             Screenshot.grab(mc, false);
-        } else if (inWorld == 200) {
+        } else if (inWorld == 165) {
+            // A second press opens the rest of the reasons.
+            KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(AskWhyClient.DEFAULT_KEY));
+        } else if (inWorld == 185) {
+            Screenshot.grab(mc, false);
+        } else if (inWorld == 190) {
+            mc.gui.setScreen(new SettingsScreen(null));
+        } else if (inWorld == 215) {
+            Screenshot.grab(mc, false);
+        } else if (inWorld == 230) {
             done = true;
             mc.stop();
         }
