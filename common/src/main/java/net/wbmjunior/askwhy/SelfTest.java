@@ -212,6 +212,22 @@ final class SelfTest {
         Answer back = AnswerPayload.STREAM_CODEC.decode(buf).answer();
         if (!back.lines().equals(sample.lines()) || !back.blocks().equals(sample.blocks())) failures.add("payload round trip changed the answer");
 
+        // The short line for tooltip mods (Jade): the quick look skips spawning and sums up the worst problem.
+        net.wbmjunior.askwhy.answer.Summary wheatLine = net.wbmjunior.askwhy.answer.Summary.of(
+                AskWhy.explainQuietly(player, Target.block(wheat(), Direction.UP)));
+        if (wheatLine == null || wheatLine.kind() != net.wbmjunior.askwhy.answer.Line.Kind.BLOCKER) failures.add("summary: wheat has no blocker line");
+        else AskWhy.LOG.info("Self-test summary wheat: {} (+{})", net.wbmjunior.askwhy.answer.Summary.shorten(wheatLine.text().getString(), 32), wheatLine.more());
+        if (AskWhy.explainQuietly(player, Target.block(glassSpot().below(), Direction.UP)) != null) failures.add("summary: quick look answered for a block top");
+        if (wheatLine != null) {
+            RegistryFriendlyByteBuf sbuf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+            net.wbmjunior.askwhy.answer.Summary.STREAM_CODEC.encode(sbuf, wheatLine);
+            if (!net.wbmjunior.askwhy.answer.Summary.STREAM_CODEC.decode(sbuf).equals(wheatLine)) failures.add("summary round trip changed it");
+        }
+        String cut = net.wbmjunior.askwhy.answer.Summary.shorten("Too dark: light here is 3 (sky 0, torches and lamps 3), it needs 9", 32);
+        if (!cut.equals("Too dark")) failures.add("summary shorten gave '" + cut + "'");
+        cut = net.wbmjunior.askwhy.answer.Summary.shorten("You can only sleep at night or during a thunderstorm", 32);
+        if (cut.length() > 32 || !cut.endsWith("…")) failures.add("summary long cut gave '" + cut + "'");
+
         if (AskWhy.toChat(sample).getString().isEmpty()) failures.add("chat text empty");
         if (!AskWhy.commandRegistered) failures.add("no /askwhy command");
         AskWhy.ask(player, true);

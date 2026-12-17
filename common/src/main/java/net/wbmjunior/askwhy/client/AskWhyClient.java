@@ -186,6 +186,11 @@ public final class AskWhyClient {
         }
     }
 
+    /** True while the panel is on screen (used by the optional Jade hookup to step out of its way). */
+    public static boolean panelShowing() {
+        return answer != null && ticksLeft > 0;
+    }
+
     public static void render(GuiGraphicsExtractor g) {
         Answer shown = answer;
         if (shown == null || ticksLeft <= 0) return;

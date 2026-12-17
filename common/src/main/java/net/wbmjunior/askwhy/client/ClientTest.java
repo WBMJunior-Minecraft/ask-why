@@ -31,6 +31,10 @@ public final class ClientTest {
             // Optional scene for screenshots, run as the (op) test player: commands split by ";".
             for (String command : setup.split(";")) mc.player.connection.sendCommand(command.strip());
         }
+        if (inWorld == 96 && setup != null) {
+            // What the player sees before asking (with Jade installed, its tooltip and Ask Why's short line).
+            Screenshot.grab(mc, false);
+        }
         if (inWorld == 100) {
             if (setup == null) mc.player.setXRot(90);
             before = AskWhyClient.current();

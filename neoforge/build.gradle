@@ -3,6 +3,20 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+repositories {
+    // Jade (and Mod Menu on Fabric), only to compile against their small APIs. Neither is bundled or required.
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly("maven.modrinth:jade:${jade_version}+neoforge")
+    // ./gradlew :neoforge:runClient -PwithJade puts Jade in the test game.
+    if (project.hasProperty('withJade')) runtimeOnly("maven.modrinth:jade:${jade_version}+neoforge")
+}
+
 neoForge {
     version = neoforge_version
     // Automatically enable neoforge AccessTransformers if the file exists

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (test build, not published)
+
+- Optional Jade hookup. With Jade installed, Jade's tooltip gets one short Ask Why line when something you look at isn't working, like "✖ Only at night  Y for why". Press Y for the full panel as before. Without Jade nothing changes, and Jade is never required.
+- The line needs Jade and Ask Why on the server too (always true in singleplayer). It skips monster spawn spots, so it doesn't show on every floor block.
+- While the Ask Why panel is open at the top middle, Jade's tooltip steps aside so the two don't overlap.
+- Jade's own plugin settings can turn the line off ("Ask Why: what's wrong").
+
 ## 0.2.0 (test build, not published)
 
 - New panel look: a picture of the block or mob beside its name, a coloured line saying whether it's working, slowed or not working, and the reasons in their own column under a thin line.

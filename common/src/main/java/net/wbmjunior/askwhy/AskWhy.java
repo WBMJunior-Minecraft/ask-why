@@ -110,6 +110,23 @@ public final class AskWhy {
         return ItemStack.EMPTY;
     }
 
+    /**
+     * The quick look a tooltip mod shows while the player just looks at something: every check except
+     * where monsters spawn (that one answers for any block top), and nothing when no check applies or one fails.
+     */
+    public static @org.jspecify.annotations.Nullable Answer explainQuietly(ServerPlayer player, Target target) {
+        for (Check check : CHECKS) {
+            if (check instanceof SpawnCheck || !ServerConfig.enabled(check.subject())) continue;
+            try {
+                Answer answer = check.explain(player, target);
+                if (answer != null) return answer;
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     /** Runs the checks on a target. Never null: when nothing applies, says what Ask Why can explain. */
     public static Answer explain(ServerPlayer player, Target target) {
         for (Check check : CHECKS) {
