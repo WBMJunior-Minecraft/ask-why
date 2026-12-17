@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
-import net.minecraft.world.entity.ai.village.poi.PoiTypeIds;
+import net.wbmjunior.askwhy.compat.Mc;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -91,7 +91,7 @@ public final class VillagerCheck implements Check {
             } else {
                 a.fine("villager.fed", T.t("villager.fed", "It has enough food to breed (%s points)", food));
             }
-            long beds = level.getPoiManager().getCountInRange(p -> p.is(PoiTypeIds.HOME),
+            long beds = level.getPoiManager().getCountInRange(p -> p.is(Mc.HOME_POI),
                     villager.blockPosition(), VILLAGE_RANGE, PoiManager.Occupancy.HAS_SPACE);
             if (beds == 0) {
                 a.blocker("villager.no_bed", T.t("villager.no_bed", "No free bed within 48 blocks. A new villager needs a bed nobody has claimed"));

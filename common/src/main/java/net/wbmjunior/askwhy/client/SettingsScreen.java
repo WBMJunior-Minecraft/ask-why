@@ -11,6 +11,7 @@ import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.wbmjunior.askwhy.compat.McClient;
 import net.wbmjunior.askwhy.config.ClientConfig;
 
 import java.util.Arrays;
@@ -65,7 +66,7 @@ public final class SettingsScreen extends OptionsSubScreen {
     @Override
     protected void addFooter() {
         LinearLayout row = layout.addToFooter(LinearLayout.horizontal().spacing(8));
-        row.addChild(Button.builder(Component.translatable(P + "key"), button -> minecraft.gui.setScreen(new KeyBindsScreen(this, options))).width(150).build());
+        row.addChild(Button.builder(Component.translatable(P + "key"), button -> McClient.setScreen(minecraft, new KeyBindsScreen(this, options))).width(150).build());
         row.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).width(150).build());
     }
 

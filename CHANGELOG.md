@@ -6,6 +6,7 @@
 - The line needs Jade and Ask Why on the server too (always true in singleplayer). It skips monster spawn spots, so it doesn't show on every floor block.
 - While the Ask Why panel is open at the top middle, Jade's tooltip steps aside so the two don't overlap.
 - Jade's own plugin settings can turn the line off ("Ask Why: what's wrong").
+- Ask Why now builds for every 26.x release: 26.1 (and 26.1.1, 26.1.2), 26.2, 26.3 and 26.4, on Fabric and NeoForge. Each Minecraft version has its own jar. The Jade line works on all of them, with any Jade build made for that version.
 
 ## 0.2.0 (test build, not published)
 

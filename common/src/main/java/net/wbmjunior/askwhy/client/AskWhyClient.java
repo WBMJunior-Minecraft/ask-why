@@ -1,5 +1,6 @@
 package net.wbmjunior.askwhy.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -26,8 +27,8 @@ import java.util.Set;
 public final class AskWhyClient {
     public static final Identifier HUD_ID = Identifier.fromNamespaceAndPath(AskWhy.MOD_ID, "panel");
     public static final Identifier CATEGORY_ID = Identifier.fromNamespaceAndPath(AskWhy.MOD_ID, "main");
-    /** SDL scancode for Y, which vanilla leaves free. */
-    public static final int DEFAULT_KEY = 28;
+    /** Y, which vanilla leaves free. The game's own constant, because 26.1 and 26.2 use GLFW key codes and 26.3 on uses SDL scancodes. */
+    public static final int DEFAULT_KEY = InputConstants.KEY_Y;
     /** Made by the loader once the key category is registered its way. */
     public static @Nullable KeyMapping ask;
 

@@ -15,12 +15,9 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LeverBlock;
@@ -29,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.wbmjunior.askwhy.answer.Answer;
+import net.wbmjunior.askwhy.compat.Mc;
 import net.wbmjunior.askwhy.check.Target;
 import net.wbmjunior.askwhy.network.AnswerPayload;
 
@@ -130,10 +128,10 @@ final class SelfTest {
         for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) set(o.offset(x, 0, z), Blocks.STONE.defaultBlockState());
 
         // A bed, and a creeper beside it (creepers don't burn in daylight).
-        BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST);
-        set(bedFoot(), bed.setValue(BedBlock.PART, BedPart.FOOT));
-        set(bedFoot().east(), bed.setValue(BedBlock.PART, BedPart.HEAD));
-        spawned.add(spawn(EntityTypes.CREEPER, bedFoot().east().south(2), false));
+        BlockState bed = Mc.redBed().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST);
+        set(bedFoot(), bed.setValue(BlockStateProperties.BED_PART, BedPart.FOOT));
+        set(bedFoot().east(), bed.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
+        spawned.add(spawn(Mc.entityType("creeper"), bedFoot().east().south(2), false));
 
         // Wheat on dry farmland, sealed in a stone box so no light reaches it.
         box(wheat(), 1, Blocks.STONE.defaultBlockState());
@@ -165,10 +163,10 @@ final class SelfTest {
         }
 
         // Animals and a villager.
-        spawned.add(spawn(EntityTypes.COW, o.offset(-6, 1, 0), false));
-        spawned.add(spawn(EntityTypes.COW, o.offset(-6, 1, -2), true));
-        spawned.add(spawn(EntityTypes.PIG, o.offset(-9, 1, -3), false));
-        spawned.add(spawn(EntityTypes.VILLAGER, o.offset(0, 1, -3), false));
+        spawned.add(spawn(Mc.entityType("cow"), o.offset(-6, 1, 0), false));
+        spawned.add(spawn(Mc.entityType("cow"), o.offset(-6, 1, -2), true));
+        spawned.add(spawn(Mc.entityType("pig"), o.offset(-9, 1, -3), false));
+        spawned.add(spawn(Mc.entityType("villager"), o.offset(0, 1, -3), false));
     }
 
     private static void ask() {

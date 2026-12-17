@@ -30,7 +30,7 @@ Ask Why never changes how the game works, and it never tells you things you coul
 
 ## Versions
 
-Minecraft 26.4, on Fabric (with Fabric API) and NeoForge.
+Minecraft 26.1 to 26.4 (one jar per version), on Fabric (with Fabric API) and NeoForge.
 
 ## Authors
 

@@ -10,15 +10,17 @@ import net.minecraft.world.attribute.BedRule;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.level.block.AbstractBedBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
+import net.wbmjunior.askwhy.compat.Mc;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
@@ -45,27 +47,28 @@ public final class BedCheck implements Check {
         ServerLevel level = player.level();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof AbstractBedBlock bed)) return null;
+        if (!Mc.isBed(state)) return null;
+        Block bed = state.getBlock();
 
         Answer.Builder a = new Answer.Builder(state.getBlock().getName());
-        BedPart part = state.getValue(AbstractBedBlock.PART);
+        BedPart part = state.getValue(BlockStateProperties.BED_PART);
         Direction facing = state.getValue(HorizontalDirectionalBlock.FACING);
         Direction toOther = part == BedPart.FOOT ? facing : facing.getOpposite();
         BlockState other = level.getBlockState(pos.relative(toOther));
-        if (!other.is(bed) || other.getValue(AbstractBedBlock.PART) == part) {
+        if (!other.is(bed) || other.getValue(BlockStateProperties.BED_PART) == part) {
             a.blocker("bed.half", T.t("bed.half", "This is only half a bed; the other half is missing"));
             return a.build();
         }
         BlockPos head = part == BedPart.HEAD ? pos : pos.relative(facing);
         BlockState headState = level.getBlockState(head);
-        BedRule rule = bed.getBedRule(level, head);
+        BedRule rule = Mc.bedRule(state, level, head);
 
-        if (rule.destroyOnUse()) {
+        if (Mc.bedExplodes(rule)) {
             a.blocker("bed.explodes", T.t("bed.explodes", "Beds explode in this dimension. Don't sleep here!"));
             return a.build();
         }
 
-        if (headState.getValue(AbstractBedBlock.OCCUPIED)) {
+        if (headState.getValue(BlockStateProperties.OCCUPIED)) {
             List<Villager> sleepers = level.getEntitiesOfClass(Villager.class, new AABB(head), LivingEntity::isSleeping);
             if (!sleepers.isEmpty()) {
                 a.slows("bed.villager", T.t("bed.villager", "A villager is sleeping here; using the bed wakes it up"));

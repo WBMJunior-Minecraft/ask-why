@@ -1,11 +1,10 @@
 package net.wbmjunior.askwhy.client;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.answer.Answer;
+import net.wbmjunior.askwhy.compat.McClient;
 
 /**
  * Used only by the build machine: when ASKWHY_CLIENTTEST is set and the client has joined a test
@@ -33,12 +32,12 @@ public final class ClientTest {
         }
         if (inWorld == 96 && setup != null) {
             // What the player sees before asking (with Jade installed, its tooltip and Ask Why's short line).
-            Screenshot.grab(mc, false);
+            McClient.screenshot(mc);
         }
         if (inWorld == 100) {
             if (setup == null) mc.player.setXRot(90);
             before = AskWhyClient.current();
-            KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(AskWhyClient.DEFAULT_KEY));
+            KeyMapping.click(McClient.keyboardKey(AskWhyClient.DEFAULT_KEY));
         } else if (inWorld == 160) {
             Answer got = AskWhyClient.current();
             String problem = null;
@@ -52,16 +51,16 @@ public final class ClientTest {
             } else {
                 AskWhy.LOG.error("ASKWHY CLIENTTEST FAILED: {}", problem);
             }
-            Screenshot.grab(mc, false);
+            McClient.screenshot(mc);
         } else if (inWorld == 165) {
             // A second press opens the rest of the reasons.
-            KeyMapping.click(InputConstants.Type.KEYBOARD.getOrCreate(AskWhyClient.DEFAULT_KEY));
+            KeyMapping.click(McClient.keyboardKey(AskWhyClient.DEFAULT_KEY));
         } else if (inWorld == 185) {
-            Screenshot.grab(mc, false);
+            McClient.screenshot(mc);
         } else if (inWorld == 190) {
-            mc.gui.setScreen(new SettingsScreen(null));
+            McClient.setScreen(mc, new SettingsScreen(null));
         } else if (inWorld == 215) {
-            Screenshot.grab(mc, false);
+            McClient.screenshot(mc);
         } else if (inWorld == 230) {
             done = true;
             mc.stop();

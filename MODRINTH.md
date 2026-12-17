@@ -36,7 +36,7 @@ Ask Why never changes game rules and never shows what you couldn't find out your
 
 ## Requirements
 
-Minecraft 26.4. Fabric (with Fabric API) or NeoForge.
+Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4. Fabric (with Fabric API) or NeoForge.
 
 ---
 

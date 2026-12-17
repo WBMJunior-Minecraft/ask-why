@@ -9,7 +9,6 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
@@ -31,7 +30,7 @@ public final class AskWhyNeoForgeClient {
             event.registerCategory(category);
             event.register(AskWhyClient.createKey(category));
         });
-        modBus.addListener((RegisterHudLayersEvent event) -> event.registerAboveAll(AskWhyClient.HUD_ID, AskWhyClient::render));
+        NeoForgeHud.register(modBus);
         ClientNetwork.Holder.instance = new ClientNetwork() {
             @Override
             public boolean serverHasMod() {
