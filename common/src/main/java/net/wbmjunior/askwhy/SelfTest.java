@@ -46,14 +46,19 @@ final class SelfTest {
         return System.getenv("ASKWHY_SELFTEST") != null;
     }
 
-    /** Let the chunks around the test player load before building, so entities stay in the world. */
+    /**
+     * Build no sooner than this, and only once the scene's chunks have their entities loaded, so the
+     * mobs join the world (on a slow machine a mob added earlier is kept off the level).
+     */
     private static final int BUILD_AT = 40;
-    /** Give the light engine time to light the scenes before asking. */
-    private static final int ASK_AT = 100;
+    /** Ask no sooner than this many ticks after building, and only once the light engine has caught up. */
+    private static final int ASK_AFTER = 60;
+    /** After this many ticks, ask anyway, so a scene that never settles reports what it got. */
     private static final int GIVE_UP = 20 * 60;
 
     private static List<String> failures;
     private static int ticks = -1;
+    private static int builtAt = -1;
     private static ServerPlayer player;
     private static ServerLevel level;
     private static BlockPos o;
@@ -86,7 +91,8 @@ final class SelfTest {
     static void tick(MinecraftServer server) {
         if (ticks < 0) return;
         ticks++;
-        if (ticks == BUILD_AT) {
+        if (builtAt < 0 && ticks >= BUILD_AT && (chunksLoaded() || ticks >= GIVE_UP / 2)) {
+            builtAt = ticks;
             try {
                 build();
             } catch (Throwable t) {
@@ -94,7 +100,8 @@ final class SelfTest {
                 failures.add("building: " + t);
                 finish(server);
             }
-        } else if (ticks == ASK_AT) {
+        } else if (builtAt >= 0 && ticks >= builtAt + ASK_AFTER && (settled() || ticks >= GIVE_UP)) {
+            AskWhy.LOG.info("Self-test asking at tick {} (built at {})", ticks, builtAt);
             try {
                 ask();
             } catch (Throwable t) {
@@ -102,10 +109,21 @@ final class SelfTest {
                 failures.add("asking: " + t);
             }
             finish(server);
-        } else if (ticks > GIVE_UP) {
-            failures.add("timed out");
-            finish(server);
         }
+    }
+
+    private static boolean chunksLoaded() {
+        for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
+            for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
+                if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(cx, cz))) return false;
+        return true;
+    }
+
+    /** The mobs are in the world and the torch's light has spread. */
+    private static boolean settled() {
+        for (Entity e : spawned) if (level.getEntity(e.getId()) == null) return false;
+        return !level.getChunkSource().getLightEngine().hasLightWork()
+                && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, torchSpot()) > 0;
     }
 
     // Scene positions, all relative to o (the platform's centre at y 200).
@@ -296,6 +314,7 @@ final class SelfTest {
 
     private static void finish(MinecraftServer server) {
         ticks = -1;
+        builtAt = -1;
         if (failures.isEmpty()) {
             AskWhy.LOG.info("ASKWHY SELFTEST PASSED");
         } else {
