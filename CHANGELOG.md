@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 (test build, not published)
+
+- New panel look: a picture of the block or mob beside its name, a coloured line saying whether it's working, slowed or not working, and the reasons in their own column under a thin line.
+- New settings screen, opened from Mod Menu on Fabric or the Mods list on NeoForge: panel position (top, top left, top right), size, background darkness, picture on or off, how long the panel and the glow stay, close when looking away, show all details, and a button to change the key.
+- The settings file now saves every setting with a note on what it does.
+
 ## 0.1.3 (test build, not published)
 
 - Holding Y no longer asks again about whatever you look at next. The keyboard's repeat presses are ignored, so the first answer stays up until you let go. Let go and press again to ask about something else.

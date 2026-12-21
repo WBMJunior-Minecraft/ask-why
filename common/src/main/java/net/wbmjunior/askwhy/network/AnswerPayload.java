@@ -7,6 +7,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.Line;
@@ -34,6 +35,7 @@ public record AnswerPayload(Answer answer) implements CustomPacketPayload {
         for (int id : answer.entities()) buf.writeVarInt(id);
         buf.writeVarInt(answer.blocks().size());
         for (BlockPos pos : answer.blocks()) buf.writeBlockPos(pos);
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, answer.icon());
     }
 
     private static AnswerPayload read(RegistryFriendlyByteBuf buf) {
@@ -51,7 +53,8 @@ public record AnswerPayload(Answer answer) implements CustomPacketPayload {
         n = count(buf);
         List<BlockPos> blocks = new ArrayList<>(n);
         for (int i = 0; i < n; i++) blocks.add(buf.readBlockPos());
-        return new AnswerPayload(new Answer(title, lines, entities, blocks));
+        ItemStack icon = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
+        return new AnswerPayload(new Answer(title, lines, entities, blocks, icon));
     }
 
     private static int count(RegistryFriendlyByteBuf buf) {

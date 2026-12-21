@@ -2,6 +2,7 @@ package net.wbmjunior.askwhy.answer;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -13,11 +14,33 @@ import java.util.List;
  * @param lines the reasons, blockers first
  * @param entities entity ids to make glow for the asking player
  * @param blocks block positions to point at with particles
+ * @param icon a picture of the thing for the panel's title row; empty for none
  */
-public record Answer(Component title, List<Line> lines, List<Integer> entities, List<BlockPos> blocks) {
-    /** True if anything stops the thing from working. */
+public record Answer(Component title, List<Line> lines, List<Integer> entities, List<BlockPos> blocks, ItemStack icon) {
+    public Answer(Component title, List<Line> lines, List<Integer> entities, List<BlockPos> blocks) {
+        this(title, lines, entities, blocks, ItemStack.EMPTY);
+    }
+
+    /** The same answer with a picture of what was asked about. */
+    public Answer withIcon(ItemStack stack) {
+        return new Answer(title, lines, entities, blocks, stack == null ? ItemStack.EMPTY : stack.copyWithCount(1));
+    }
+
+    /** Has a blocker. */
     public boolean blocked() {
         for (Line line : lines) if (line.kind() == Line.Kind.BLOCKER) return true;
+        return false;
+    }
+
+    /** Has a line that slows it down. */
+    public boolean slowed() {
+        for (Line line : lines) if (line.kind() == Line.Kind.SLOWS) return true;
+        return false;
+    }
+
+    /** Has a line saying a rule passes. */
+    public boolean fine() {
+        for (Line line : lines) if (line.kind() == Line.Kind.FINE) return true;
         return false;
     }
 

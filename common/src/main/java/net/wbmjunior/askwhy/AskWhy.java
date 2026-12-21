@@ -11,6 +11,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.Line;
@@ -87,8 +88,26 @@ public final class AskWhy {
         Integer last = LAST_ASK.get(player.getUUID());
         if (last != null && now - last < MIN_TICKS_BETWEEN && now >= last) return;
         LAST_ASK.put(player.getUUID(), now);
-        Answer answer = explain(player, Target.find(player, ServerConfig.range));
+        Target target = Target.find(player, ServerConfig.range);
+        Answer answer = explain(player, target);
+        if (answer.icon().isEmpty()) answer = answer.withIcon(iconFor(player, target));
         deliver(player, answer, byCommand);
+    }
+
+    /** A picture of what the player asked about, the way pick-block would give it. Empty if there is none. */
+    public static ItemStack iconFor(ServerPlayer player, Target target) {
+        try {
+            if (target.entity() != null) {
+                ItemStack pick = target.entity().getPickResult();
+                return pick == null ? ItemStack.EMPTY : pick;
+            }
+            if (target.pos() != null) {
+                return player.level().getBlockState(target.pos()).getCloneItemStack(player.level(), target.pos(), false);
+            }
+        } catch (RuntimeException e) {
+            // A modded block or entity can throw here; a missing picture is fine.
+        }
+        return ItemStack.EMPTY;
     }
 
     /** Runs the checks on a target. Never null: when nothing applies, says what Ask Why can explain. */
