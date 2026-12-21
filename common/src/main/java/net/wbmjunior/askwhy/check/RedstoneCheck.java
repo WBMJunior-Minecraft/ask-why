@@ -9,7 +9,6 @@ import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.DiodeBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-import net.minecraft.world.level.block.RedstoneWireBlock;
 import net.minecraft.world.level.block.RepeaterBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
@@ -17,6 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
+import net.wbmjunior.askwhy.compat.Mc;
 import net.wbmjunior.askwhy.mixin.DiodeBlockInvoker;
 import org.jspecify.annotations.Nullable;
 
@@ -42,7 +42,7 @@ public final class RedstoneCheck implements Check {
         ServerLevel level = player.level();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
-        if (state.getBlock() instanceof RedstoneWireBlock) return dust(level, pos, state);
+        if (Mc.isRedstoneWire(state)) return dust(level, pos, state);
         if (state.getBlock() instanceof DiodeBlock) return diode(level, pos, state);
         if (state.getBlock() instanceof PistonBaseBlock) return piston(level, pos, state);
         if (state.getBlock() instanceof HopperBlock) return hopper(level, pos, state);
@@ -58,7 +58,7 @@ public final class RedstoneCheck implements Check {
     }
 
     private static Answer dust(ServerLevel level, BlockPos pos, BlockState state) {
-        int power = state.getValue(RedstoneWireBlock.POWER);
+        int power = state.getValue(BlockStateProperties.POWER);
         Answer.Builder a = new Answer.Builder(T.t("redstone.dust_title", "Redstone dust, power %s", power));
         if (power == 0) {
             a.blocker("redstone.dust_off", T.t("redstone.dust_off", "No power reaches this dust. Nothing next to it is on, and no powered dust connects to it"));
@@ -78,7 +78,7 @@ public final class RedstoneCheck implements Check {
             for (Direction d : Direction.values()) {
                 BlockPos n = current.relative(d);
                 BlockState ns = level.getBlockState(n);
-                if (ns.getBlock() instanceof RedstoneWireBlock) continue;
+                if (Mc.isRedstoneWire(ns)) continue;
                 BlockPos[] origin = {n};
                 int s = signalNotFromDust(level, n, d, origin);
                 if (s > 0 && s >= currentPower) {
@@ -102,7 +102,7 @@ public final class RedstoneCheck implements Check {
             if (next == null) break;
             path.add(next);
             current = next;
-            currentPower = level.getBlockState(next).getValue(RedstoneWireBlock.POWER);
+            currentPower = level.getBlockState(next).getValue(BlockStateProperties.POWER);
         }
         for (BlockPos p : path) a.point(p);
         a.info("redstone.source_far", T.t("redstone.source_far", "Its power comes along the marked dust; the source is farther than Ask Why follows"));
@@ -119,7 +119,7 @@ public final class RedstoneCheck implements Check {
         int best = 0;
         for (Direction dd : Direction.values()) {
             BlockPos src = n.relative(dd);
-            if (level.getBlockState(src).getBlock() instanceof RedstoneWireBlock) continue;
+            if (Mc.isRedstoneWire(level.getBlockState(src))) continue;
             int s = level.getDirectSignal(src, dd);
             if (s > best) {
                 best = s;
@@ -136,9 +136,9 @@ public final class RedstoneCheck implements Check {
             for (int dy = -1; dy <= 1; dy++) {
                 BlockPos n = pos.relative(d).above(dy);
                 BlockState ns = level.getBlockState(n);
-                if (ns.getBlock() instanceof RedstoneWireBlock && ns.getValue(RedstoneWireBlock.POWER) > bestPower) {
+                if (Mc.isRedstoneWire(ns) && ns.getValue(BlockStateProperties.POWER) > bestPower) {
                     best = n;
-                    bestPower = ns.getValue(RedstoneWireBlock.POWER);
+                    bestPower = ns.getValue(BlockStateProperties.POWER);
                 }
             }
         }
@@ -233,7 +233,7 @@ public final class RedstoneCheck implements Check {
         int count = 0;
         for (int i = 0; i < PistonStructureResolver.MAX_PUSH_DEPTH + 1; i++, p = p.relative(facing)) {
             BlockState s = level.getBlockState(p);
-            if (s.isAir() || s.getPistonPushReaction() == net.minecraft.world.level.material.PushReaction.POPPED) return;
+            if (s.isAir() || Mc.popsWhenPushed(s)) return;
             if (!PistonBaseBlock.isPushable(s, level, p, facing, true, facing)) {
                 a.point(p);
                 a.blocker("redstone.immovable", T.t("redstone.immovable", "It can't move %s (marked). Obsidian, bedrock, chests with items and some other blocks never move", s.getBlock().getName()));
@@ -292,7 +292,7 @@ public final class RedstoneCheck implements Check {
         for (Direction d : Direction.values()) {
             BlockPos n = pos.relative(d);
             BlockState ns = level.getBlockState(n);
-            if (ns.getBlock() instanceof RedstoneWireBlock && ns.getValue(RedstoneWireBlock.POWER) > 0) {
+            if (Mc.isRedstoneWire(ns) && ns.getValue(BlockStateProperties.POWER) > 0) {
                 a.point(n);
                 a.blocker("redstone.dust_misses", T.t("redstone.dust_misses", "The powered dust next to it (marked) doesn't point into it. Dust only powers the blocks it runs into"));
                 return;

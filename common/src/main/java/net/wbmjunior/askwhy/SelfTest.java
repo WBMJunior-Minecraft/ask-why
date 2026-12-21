@@ -15,12 +15,9 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.LeverBlock;
@@ -29,6 +26,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.wbmjunior.askwhy.answer.Answer;
+import net.wbmjunior.askwhy.compat.Mc;
 import net.wbmjunior.askwhy.check.Target;
 import net.wbmjunior.askwhy.network.AnswerPayload;
 
@@ -48,14 +46,19 @@ final class SelfTest {
         return System.getenv("ASKWHY_SELFTEST") != null;
     }
 
-    /** Let the chunks around the test player load before building, so entities stay in the world. */
+    /**
+     * Build no sooner than this, and only once the scene's chunks have their entities loaded, so the
+     * mobs join the world (on a slow machine a mob added earlier is kept off the level).
+     */
     private static final int BUILD_AT = 40;
-    /** Give the light engine time to light the scenes before asking. */
-    private static final int ASK_AT = 100;
+    /** Ask no sooner than this many ticks after building, and only once the light engine has caught up. */
+    private static final int ASK_AFTER = 60;
+    /** After this many ticks, ask anyway, so a scene that never settles reports what it got. */
     private static final int GIVE_UP = 20 * 60;
 
     private static List<String> failures;
     private static int ticks = -1;
+    private static int builtAt = -1;
     private static ServerPlayer player;
     private static ServerLevel level;
     private static BlockPos o;
@@ -88,7 +91,8 @@ final class SelfTest {
     static void tick(MinecraftServer server) {
         if (ticks < 0) return;
         ticks++;
-        if (ticks == BUILD_AT) {
+        if (builtAt < 0 && ticks >= BUILD_AT && (chunksLoaded() || ticks >= GIVE_UP / 2)) {
+            builtAt = ticks;
             try {
                 build();
             } catch (Throwable t) {
@@ -96,7 +100,8 @@ final class SelfTest {
                 failures.add("building: " + t);
                 finish(server);
             }
-        } else if (ticks == ASK_AT) {
+        } else if (builtAt >= 0 && ticks >= builtAt + ASK_AFTER && (settled() || ticks >= GIVE_UP)) {
+            AskWhy.LOG.info("Self-test asking at tick {} (built at {})", ticks, builtAt);
             try {
                 ask();
             } catch (Throwable t) {
@@ -104,10 +109,21 @@ final class SelfTest {
                 failures.add("asking: " + t);
             }
             finish(server);
-        } else if (ticks > GIVE_UP) {
-            failures.add("timed out");
-            finish(server);
         }
+    }
+
+    private static boolean chunksLoaded() {
+        for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
+            for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
+                if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(cx, cz))) return false;
+        return true;
+    }
+
+    /** The mobs are in the world and the torch's light has spread. */
+    private static boolean settled() {
+        for (Entity e : spawned) if (level.getEntity(e.getId()) == null) return false;
+        return !level.getChunkSource().getLightEngine().hasLightWork()
+                && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, torchSpot()) > 0;
     }
 
     // Scene positions, all relative to o (the platform's centre at y 200).
@@ -130,10 +146,10 @@ final class SelfTest {
         for (int x = -12; x <= 12; x++) for (int z = -12; z <= 12; z++) set(o.offset(x, 0, z), Blocks.STONE.defaultBlockState());
 
         // A bed, and a creeper beside it (creepers don't burn in daylight).
-        BlockState bed = Blocks.BED.pick(DyeColor.RED).defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST);
-        set(bedFoot(), bed.setValue(BedBlock.PART, BedPart.FOOT));
-        set(bedFoot().east(), bed.setValue(BedBlock.PART, BedPart.HEAD));
-        spawned.add(spawn(EntityTypes.CREEPER, bedFoot().east().south(2), false));
+        BlockState bed = Mc.redBed().setValue(HorizontalDirectionalBlock.FACING, Direction.EAST);
+        set(bedFoot(), bed.setValue(BlockStateProperties.BED_PART, BedPart.FOOT));
+        set(bedFoot().east(), bed.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
+        spawned.add(spawn(Mc.entityType("creeper"), bedFoot().east().south(2), false));
 
         // Wheat on dry farmland, sealed in a stone box so no light reaches it.
         box(wheat(), 1, Blocks.STONE.defaultBlockState());
@@ -165,10 +181,10 @@ final class SelfTest {
         }
 
         // Animals and a villager.
-        spawned.add(spawn(EntityTypes.COW, o.offset(-6, 1, 0), false));
-        spawned.add(spawn(EntityTypes.COW, o.offset(-6, 1, -2), true));
-        spawned.add(spawn(EntityTypes.PIG, o.offset(-9, 1, -3), false));
-        spawned.add(spawn(EntityTypes.VILLAGER, o.offset(0, 1, -3), false));
+        spawned.add(spawn(Mc.entityType("cow"), o.offset(-6, 1, 0), false));
+        spawned.add(spawn(Mc.entityType("cow"), o.offset(-6, 1, -2), true));
+        spawned.add(spawn(Mc.entityType("pig"), o.offset(-9, 1, -3), false));
+        spawned.add(spawn(Mc.entityType("villager"), o.offset(0, 1, -3), false));
     }
 
     private static void ask() {
@@ -211,6 +227,22 @@ final class SelfTest {
         AnswerPayload.STREAM_CODEC.encode(buf, new AnswerPayload(sample));
         Answer back = AnswerPayload.STREAM_CODEC.decode(buf).answer();
         if (!back.lines().equals(sample.lines()) || !back.blocks().equals(sample.blocks())) failures.add("payload round trip changed the answer");
+
+        // The short line for tooltip mods (Jade): the quick look skips spawning and sums up the worst problem.
+        net.wbmjunior.askwhy.answer.Summary wheatLine = net.wbmjunior.askwhy.answer.Summary.of(
+                AskWhy.explainQuietly(player, Target.block(wheat(), Direction.UP)));
+        if (wheatLine == null || wheatLine.kind() != net.wbmjunior.askwhy.answer.Line.Kind.BLOCKER) failures.add("summary: wheat has no blocker line");
+        else AskWhy.LOG.info("Self-test summary wheat: {} (+{})", net.wbmjunior.askwhy.answer.Summary.shorten(wheatLine.text().getString(), 32), wheatLine.more());
+        if (AskWhy.explainQuietly(player, Target.block(glassSpot().below(), Direction.UP)) != null) failures.add("summary: quick look answered for a block top");
+        if (wheatLine != null) {
+            RegistryFriendlyByteBuf sbuf = new RegistryFriendlyByteBuf(Unpooled.buffer(), level.registryAccess());
+            net.wbmjunior.askwhy.answer.Summary.STREAM_CODEC.encode(sbuf, wheatLine);
+            if (!net.wbmjunior.askwhy.answer.Summary.STREAM_CODEC.decode(sbuf).equals(wheatLine)) failures.add("summary round trip changed it");
+        }
+        String cut = net.wbmjunior.askwhy.answer.Summary.shorten("Too dark: light here is 3 (sky 0, torches and lamps 3), it needs 9", 32);
+        if (!cut.equals("Too dark")) failures.add("summary shorten gave '" + cut + "'");
+        cut = net.wbmjunior.askwhy.answer.Summary.shorten("You can only sleep at night or during a thunderstorm", 32);
+        if (cut.length() > 32 || !cut.endsWith("…")) failures.add("summary long cut gave '" + cut + "'");
 
         if (AskWhy.toChat(sample).getString().isEmpty()) failures.add("chat text empty");
         if (!AskWhy.commandRegistered) failures.add("no /askwhy command");
@@ -282,6 +314,7 @@ final class SelfTest {
 
     private static void finish(MinecraftServer server) {
         ticks = -1;
+        builtAt = -1;
         if (failures.isEmpty()) {
             AskWhy.LOG.info("ASKWHY SELFTEST PASSED");
         } else {

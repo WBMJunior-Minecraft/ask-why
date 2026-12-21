@@ -14,6 +14,10 @@ The answer shows in a small panel at the top of the screen: a picture of the blo
 
 Panel settings open from Mod Menu (Fabric) or the Mods list (NeoForge): where the panel sits (top, top left, top right), its size, how dark its background is, whether it shows the picture, how long it stays up, how long mobs glow, whether it closes when you look away, whether it shows every detail straight away, and the key. Mod Menu is optional; the same settings are in `config/askwhy-client.properties`.
 
+## Jade
+
+Jade is optional. When it's installed, Jade's tooltip gets one short Ask Why line when something you look at isn't working, for example "✖ Only at night  Y for why". Press **Y** for the full panel. The line needs Ask Why and Jade on the server too (always true in singleplayer), skips monster spawn spots, and can be turned off in Jade's plugin settings. While the Ask Why panel is open at the top middle, Jade's tooltip steps aside. Ask Why calls Jade's public plugin API and contains no Jade code.
+
 ## Servers and vanilla players
 
 Ask Why does its checks on the server, so the answers are always right for that world. Players without the mod can type `/askwhy` and get the same answer in chat.
@@ -26,7 +30,7 @@ Ask Why never changes how the game works, and it never tells you things you coul
 
 ## Versions
 
-Minecraft 26.4, on Fabric (with Fabric API) and NeoForge.
+Minecraft 26.1 to 26.4 (one jar per version), on Fabric (with Fabric API) and NeoForge.
 
 ## Authors
 

@@ -9,8 +9,6 @@ import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.NaturalSpawner;
@@ -20,6 +18,7 @@ import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.Vec3;
 import net.wbmjunior.askwhy.answer.Answer;
+import net.wbmjunior.askwhy.compat.Mc;
 import net.wbmjunior.askwhy.answer.T;
 import net.wbmjunior.askwhy.config.ServerConfig;
 import org.jspecify.annotations.Nullable;
@@ -30,7 +29,7 @@ import org.jspecify.annotations.Nullable;
  * (SpawnPlacementTypes.ON_GROUND and Monster.checkMonsterSpawnRules).
  */
 public final class SpawnCheck implements Check {
-    static final EntityType<?> STAND_IN = EntityTypes.ZOMBIE;
+    static final EntityType<?> STAND_IN = Mc.entityType("zombie");
     /** NaturalSpawner.isRightDistanceToPlayerAndSpawnPoint: 24 blocks (576 = 24 squared). */
     static final double NO_SPAWN_RADIUS = 24.0;
     /** The most the sky can darken at night (Level.skyDarken reaches 11). */
@@ -67,7 +66,7 @@ public final class SpawnCheck implements Check {
         if (!level.isSpawningMonsters()) {
             a.blocker("spawn.rule_off", T.t("spawn.rule_off", "Monster spawning is turned off by a game rule"));
         }
-        if (level.environmentAttributes().getValue(net.minecraft.world.attribute.EnvironmentAttributes.NATURAL_MOB_SPAWNS, spot).getMobsToSpawn(MobCategory.MONSTER).isEmpty()) {
+        if (Mc.noMonsterSpawns(level, spot)) {
             a.blocker("spawn.biome", T.t("spawn.biome", "This biome has no monster spawns"));
         }
 

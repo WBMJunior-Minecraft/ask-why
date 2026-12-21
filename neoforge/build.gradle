@@ -3,6 +3,22 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+// Code that differs between 26.x versions lives in src/compat, once per side of the change.
+sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
+repositories {
+    // Jade (and Mod Menu on Fabric), only to compile against their small APIs. Neither is bundled or required.
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly("maven.modrinth:jade:${jade_neoforge_version}+neoforge")
+    // ./gradlew :neoforge:runClient -PwithJade puts Jade in the test game.
+    if (project.hasProperty('withJade')) runtimeOnly("maven.modrinth:jade:${jade_neoforge_version}+neoforge")
+}
+
 neoForge {
     version = neoforge_version
     // Automatically enable neoforge AccessTransformers if the file exists
@@ -18,6 +34,8 @@ neoForge {
         client {
             client()
             gameDirectory = this.mkdir(this.file('runs/client'))
+            // For the cloud client test: -PclientArgs="--username Tester --quickPlayMultiplayer localhost:25565".
+            if (project.hasProperty('clientArgs')) programArguments.addAll(project.property('clientArgs').toString().split(' '))
         }
         server {
             server()

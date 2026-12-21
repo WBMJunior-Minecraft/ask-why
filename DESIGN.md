@@ -1,6 +1,6 @@
 # Ask Why: design and list of checks
 
-Working draft, Dec 14, 2026. Minecraft 26.4, Fabric and NeoForge. Authors: WBMJunior and Claude. LGPL-3.0.
+Working draft, Dec 14, 2026. Minecraft 26.1 to 26.4, Fabric and NeoForge. Authors: WBMJunior and Claude. LGPL-3.0.
 Mod id `askwhy` (Modrinth slugs `ask-why` and `askwhy` were both free on Dec 14).
 
 ## What Ask Why is
@@ -50,6 +50,13 @@ It adds no blocks, items or mechanics. It only explains vanilla's own rules.
    and players without the mod still read English.
 
 Rate limit: one question per player every 10 ticks, to keep a held key from flooding the server.
+
+Jade hookup (optional, `compat/jade`, loaded only by Jade): Jade asks the server for data on what
+the player looks at; Ask Why runs its checks except the spawn check (`AskWhy.explainQuietly`) and
+sends a `Summary` (worst kind, first reason, its code, how many more). The client shows
+`askwhy.short.<code>` from the language file, or the reason cut at its first clause, plus a
+"Y for why" hint. Results are reused for 10 ticks per player. Jade's tooltip is skipped while the
+Ask Why panel is open at the top middle.
 
 ## Settings
 
@@ -207,3 +214,8 @@ WBMJunior gets Fabric and NeoForge jars for 26.4 to try before anything is publi
   option buttons, so no extra config library is needed (Dec 17).
 - Panel: brought toward a Jade-like look (picture, name, status, reasons); own code, Jade is a look
   reference only (Dec 17).
+- Jade: an optional hookup through Jade's plugin API, no Jade code copied (Jade is CC BY-NC-SA).
+  With Jade, its tooltip gets one short line for the worst problem; Y still opens the full panel;
+  without Jade nothing changes (his "Add the Jade hookup", Dec 17).
+- Versions: the release covers all of 26.x, and the Jade hookup has to work on each (his words, Dec 17:
+  "the scheduled release is a 26.x release, so make sure the hook works in all 26.x versions").

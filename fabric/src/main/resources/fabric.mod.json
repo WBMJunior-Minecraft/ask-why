@@ -25,6 +25,9 @@
         ],
         "modmenu": [
             "net.wbmjunior.askwhy.fabric.AskWhyModMenu"
+        ],
+        "jade": [
+            "net.wbmjunior.askwhy.compat.jade.AskWhyJadePlugin"
         ]
     },
     "mixins": [
@@ -37,6 +40,7 @@
         "java": ">=${java_version}"
     },
     "suggests": {
-        "modmenu": "*"
+        "modmenu": "*",
+        "jade": "*"
     }
 }

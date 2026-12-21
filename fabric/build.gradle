@@ -2,8 +2,10 @@ plugins {
     id 'multiloader-loader'
     id 'net.fabricmc.fabric-loom'
 }
+// Code that differs between 26.x versions lives in src/compat, once per side of the change.
+sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
 repositories {
-    // Mod Menu, only to compile against its small API. It isn't bundled or required.
+    // Mod Menu and Jade, only to compile against their small APIs. Neither is bundled or required.
     exclusiveContent {
         forRepository { maven { url = 'https://api.modrinth.com/maven' } }
         filter { includeGroup 'maven.modrinth' }
@@ -11,6 +13,9 @@ repositories {
 }
 dependencies {
     compileOnly("maven.modrinth:modmenu:${modmenu_version}")
+    compileOnly("maven.modrinth:jade:${jade_fabric_version}+fabric")
+    // ./gradlew :fabric:runClient -PwithJade puts Jade in the test game.
+    if (project.hasProperty('withJade')) runtimeOnly("maven.modrinth:jade:${jade_fabric_version}+fabric")
     minecraft("com.mojang:minecraft:${minecraft_version}")
     implementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
     implementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")

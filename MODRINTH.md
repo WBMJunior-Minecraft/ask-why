@@ -22,6 +22,10 @@ Hold Y to keep the answer up while you look around. Let go and it closes after a
 
 Open Ask Why's settings from Mod Menu on Fabric or the Mods list on NeoForge. You can move the panel to the top left or top right, make it bigger or smaller, change how dark its background is, hide the picture, choose how long the panel and the glow stay, and change the key. Mod Menu is optional; without it, the same settings are in `config/askwhy-client.properties`.
 
+## Works with Jade
+
+Got Jade? Ask Why adds one short line to Jade's tooltip when something isn't working, like "✖ Only at night  Y for why", so you see the problem just by looking. Press Y for the full answer. Jade is optional, and you can turn the line off in Jade's plugin settings. The line shows when Ask Why and Jade are both on the server (always true in singleplayer).
+
 ## Works on servers
 
 Checks run on the server, so the answer matches the world. Players without the mod can use `/askwhy` and get the answer in chat. Server owners can turn subjects off, change the range, and turn off the command.
@@ -32,7 +36,7 @@ Ask Why never changes game rules and never shows what you couldn't find out your
 
 ## Requirements
 
-Minecraft 26.4. Fabric (with Fabric API) or NeoForge.
+Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3 and 26.4. Fabric (with Fabric API) or NeoForge.
 
 ---
 
