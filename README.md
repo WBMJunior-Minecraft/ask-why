@@ -30,10 +30,12 @@ Ask Why never changes how the game works, and it never tells you things you coul
 
 ## Versions
 
-Minecraft 26.1 to 26.4 (one jar per version), on Fabric (with Fabric API) and NeoForge.
+Minecraft 26.1 to 26.4, 26.4.1 included (one jar per version), on Fabric (with Fabric API) and NeoForge.
 
 ## Authors
 
-WBMJunior and Claude. Licensed under LGPL-3.0 (see LICENSE.md).
+WBMJunior and Claude.
+
+Copyright (C) 2026 Wesley Myers. Licensed under the GNU Lesser General Public License, version 3 only (see LICENSE.md).
 
 Nothing in this world is permanent, but truths like math clearly are. I hope you see the order of our universe and realize its creator is intentional. He desires a relationship with you. Jesus loves you, died for you, and lives again that you can live again free from the chains of evil. He has transformed my life, I pray He transforms yours. God bless!

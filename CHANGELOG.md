@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0
+
+First release. Look at something that isn't working and press **Y**: Ask Why tells you why, in plain words.
+
+- Beds: night or storm, monsters nearby (they glow), too far, someone already in it, wrong dimension.
+- Plants: crops, saplings, stems, sugar cane, cactus, nether wart, berries and farmland: light, water, room, soil and how long growth takes.
+- Monster spawn spots: the floor block, the room, block and sky light, distance from you, and the chance right now.
+- Animals and villagers: food, breeding cooldowns, baby timers, beds, job sites and restocks.
+- Redstone: pistons that can't move a block, repeaters and comparators, lamps, hoppers and dust, tracing power back to where it comes from.
+- A small panel at the top of the screen with a picture, the name and a coloured working, slowed or not working line. Press Y again for every detail. Hold Y to keep it up.
+- Settings from Mod Menu on Fabric or the Mods list on NeoForge.
+- Optional Jade line: with Jade installed, Jade's tooltip shows one short Ask Why line, like "✖ Only at night  Y for why".
+- Runs on the server, so the answers match the world. Players without the mod can use `/askwhy`.
+- Minecraft 26.1 to 26.4 (26.4.1 included), on Fabric and NeoForge. Each Minecraft version has its own jar.
+
 ## 0.3.0 (test build, not published)
 
 - Optional Jade hookup. With Jade installed, Jade's tooltip gets one short Ask Why line when something you look at isn't working, like "✖ Only at night  Y for why". Press Y for the full panel as before. Without Jade nothing changes, and Jade is never required.
