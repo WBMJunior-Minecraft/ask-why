@@ -4,6 +4,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.answer.Answer;
+import net.wbmjunior.askwhy.config.ClientConfig;
 import net.wbmjunior.askwhy.compat.McClient;
 
 /**
@@ -61,7 +62,32 @@ public final class ClientTest {
             McClient.setScreen(mc, new SettingsScreen(null));
         } else if (inWorld == 215) {
             McClient.screenshot(mc);
-        } else if (inWorld == 230) {
+        } else if (inWorld == 225) {
+            McClient.setScreen(mc, null);
+        } else if (inWorld == 240) {
+            // The second-press rule with "close when looking away" off: ask again about the same thing...
+            ClientConfig.closeWhenLookingAway = false;
+            if (setup == null) mc.player.setXRot(90);
+            else mc.player.setXRot(30);
+            KeyMapping.click(McClient.keyboardKey(AskWhyClient.DEFAULT_KEY));
+        } else if (inWorld == 290) {
+            before = AskWhyClient.current();
+            // ...then look somewhere else while that panel is still up, and press again.
+            mc.player.setYRot(mc.player.getYRot() + 120);
+            mc.player.setXRot(-60);
+        } else if (inWorld == 295) {
+            KeyMapping.click(McClient.keyboardKey(AskWhyClient.DEFAULT_KEY));
+        } else if (inWorld == 345) {
+            Answer got = AskWhyClient.current();
+            if (before == null) {
+                AskWhy.LOG.error("ASKWHY CLIENTTEST FAILED: no answer before looking away");
+            } else if (got == before) {
+                AskWhy.LOG.error("ASKWHY CLIENTTEST FAILED: a press while looking elsewhere opened the old answer instead of asking again");
+            } else {
+                AskWhy.LOG.info("ASKWHY CLIENTTEST SECOND PRESS PASSED: asked again, got {}", got.title().getString());
+            }
+            ClientConfig.closeWhenLookingAway = true;
+        } else if (inWorld == 350) {
             done = true;
             mc.stop();
         }

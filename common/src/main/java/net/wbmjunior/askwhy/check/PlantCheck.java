@@ -202,6 +202,18 @@ public final class PlantCheck implements Check {
                 || level.getBlockState(pos.east().south()).is(type) || level.getBlockState(pos.west().south()).is(type);
     }
 
+    /**
+     * The chance per random tick that the answer's growth times are based on, for plants that grow in steps,
+     * or NaN for others (saplings, cane, cactus). The self-test compares it with the game's own randomTick.
+     */
+    public static double growChance(ServerLevel level, BlockPos pos) {
+        Block block = level.getBlockState(pos).getBlock();
+        if (block instanceof CropBlock || block instanceof StemBlock) return chancePerTick(level, pos);
+        if (block instanceof NetherWartBlock) return 0.1;
+        if (block instanceof SweetBerryBushBlock || block instanceof CocoaBlock) return 0.2;
+        return Double.NaN;
+    }
+
     /** The chance that one random tick grows the crop or stem at {@code pos} one step. */
     public static double chancePerTick(ServerLevel level, BlockPos pos) {
         return chancePerTick(level.getBlockState(pos).getBlock(), level, pos, false);

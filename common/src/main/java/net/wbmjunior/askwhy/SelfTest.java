@@ -77,6 +77,7 @@ final class SelfTest {
             for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
                 for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
                     level.setChunkForced(cx, cz, true);
+            DiffTest.preload(level, diffArea());
             player = join(server);
             player.setGameMode(GameType.SURVIVAL);
             player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
@@ -100,6 +101,16 @@ final class SelfTest {
                 failures.add("building: " + t);
                 finish(server);
             }
+        } else if (comparing) {
+            boolean done;
+            try {
+                done = DiffTest.tick();
+            } catch (Throwable t) {
+                AskWhy.LOG.error("Self-test error", t);
+                failures.add("comparing: " + t);
+                done = true;
+            }
+            if (done) finish(server);
         } else if (builtAt >= 0 && ticks >= builtAt + ASK_AFTER && (settled() || ticks >= GIVE_UP)) {
             AskWhy.LOG.info("Self-test asking at tick {} (built at {})", ticks, builtAt);
             try {
@@ -108,8 +119,18 @@ final class SelfTest {
                 AskWhy.LOG.error("Self-test error", t);
                 failures.add("asking: " + t);
             }
-            finish(server);
+            // Then compare answers with the game's own behaviour over many random scenes.
+            player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+            DiffTest.start(level, player, diffArea(), failures);
+            comparing = true;
         }
+    }
+
+    private static boolean comparing;
+
+    /** Where the random comparison scenes go: beside the main platform, over 24 blocks from the world spawn. */
+    private static BlockPos diffArea() {
+        return o.offset(30, 0, -36);
     }
 
     private static boolean chunksLoaded() {
@@ -497,6 +518,7 @@ final class SelfTest {
 
     private static void finish(MinecraftServer server) {
         ticks = -1;
+        comparing = false;
         builtAt = -1;
         if (failures.isEmpty()) {
             AskWhy.LOG.info("ASKWHY SELFTEST PASSED");

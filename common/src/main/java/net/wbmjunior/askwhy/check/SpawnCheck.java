@@ -134,7 +134,7 @@ public final class SpawnCheck implements Check {
 
         IntProvider test = dim.monsterSpawnLightTest();
         int now = level.isThundering() ? level.getMaxLocalRawBrightness(spot, 10) : level.getMaxLocalRawBrightness(spot);
-        double skyPass = sky >= 32 ? 0 : (32.0 - sky) / 32.0;
+        double skyPass = skyPass(sky);
         double testPass = chanceAtMost(test, now);
         if (testPass <= 0) {
             int atNight = Math.max(blockLight, sky - NIGHT_DARKEN);
@@ -148,6 +148,20 @@ public final class SpawnCheck implements Check {
         if (sky > 0) {
             a.slows("spawn.sky", T.t("spawn.sky", "Sky light %s reaches this spot, which cuts the chance. A roof makes it 100%%", sky));
         }
+    }
+
+    /** Monster.isDarkEnoughToSpawn's first roll: sky light must not be above nextInt(32). */
+    static double skyPass(int sky) {
+        return sky >= 32 ? 0 : (32.0 - sky) / 32.0;
+    }
+
+    /** The chance that a spawn try at {@code spot} passes the light check, as the answer works it out. */
+    public static double lightPassChance(ServerLevel level, BlockPos spot) {
+        DimensionType dim = level.dimensionType();
+        int blockLimit = dim.monsterSpawnBlockLightLimit();
+        if (blockLimit < 15 && level.getBrightness(LightLayer.BLOCK, spot) > blockLimit) return 0;
+        int now = level.isThundering() ? level.getMaxLocalRawBrightness(spot, 10) : level.getMaxLocalRawBrightness(spot);
+        return skyPass(level.getBrightness(LightLayer.SKY, spot)) * chanceAtMost(dim.monsterSpawnLightTest(), now);
     }
 
     /** Chance that {@code value <= provider.sample(random)}. Exact for uniform and constant values, sampled otherwise. */

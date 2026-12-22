@@ -31,7 +31,10 @@ public final class AnimalCheck implements Check {
         if (!(target.entity() instanceof Animal animal)) return null;
         Answer.Builder a = new Answer.Builder(animal.getDisplayName());
 
-        if (animal instanceof Parrot || animal instanceof CamelHusk) {
+        // These never breed: their canMate is always false, or nothing gets them ready (PolarBear.isFood is false).
+        if (animal instanceof Parrot || animal instanceof CamelHusk || animal instanceof net.minecraft.world.entity.animal.equine.SkeletonHorse
+                || animal instanceof net.minecraft.world.entity.animal.equine.ZombieHorse || animal instanceof net.minecraft.world.entity.animal.equine.Mule
+                || animal instanceof net.minecraft.world.entity.animal.polarbear.PolarBear) {
             a.blocker("animal.never", T.t("animal.never", "This animal can't be bred at all"));
             return a.build();
         }
@@ -110,13 +113,45 @@ public final class AnimalCheck implements Check {
             ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
             if (held.isEmpty()) {
                 a.info("animal.feed", T.t("animal.feed", "It isn't ready to breed. Feed it the food it likes to get it ready"));
-            } else if (animal.isFood(held)) {
+            } else if (healsFirst(animal, held)) {
+                // Wolf and Cat.mobInteract: a tame one that's hurt eats to heal, and doesn't get ready.
+                a.blocker("animal.heals_first", T.t("animal.heals_first", "It's hurt (%s of %s health), so %s only heals it. Feed it again once it's at full health to get it ready",
+                        Math.round(animal.getHealth()), Math.round(animal.getMaxHealth()), held.getHoverName()));
+            } else if (readiesWith(animal, held)) {
                 a.info("animal.feed_this", T.t("animal.feed_this", "It isn't ready to breed yet, and it eats %s. Feed it to get it ready", held.getHoverName()));
+            } else if (animal.isFood(held)) {
+                a.blocker("animal.wrong_food", T.t("animal.eats_not_ready", "It eats %s, but that only heals it or helps it grow. To get it ready to breed, feed it %s",
+                        held.getHoverName(), breedFoodName(animal)));
             } else {
                 a.blocker("animal.wrong_food", T.t("animal.wrong_food", "It doesn't eat %s, so that won't get it ready to breed", held.getHoverName()));
             }
         }
         return a.build();
+    }
+
+    /** Wolves and cats that are tame and hurt eat to heal first. */
+    static boolean healsFirst(Animal animal, ItemStack held) {
+        return animal instanceof TamableAnimal tamable && tamable.isTame()
+                && (animal instanceof Wolf || animal instanceof net.minecraft.world.entity.animal.feline.Cat)
+                && animal.isFood(held) && animal.getHealth() > 0 && animal.getHealth() < animal.getMaxHealth();
+    }
+
+    /**
+     * Whether feeding this item gets an adult ready to breed. Horses, donkeys and mules eat many things but only
+     * golden carrots and golden apples do it (AbstractHorse.handleEating); llamas need hay bales (Llama.handleEating).
+     */
+    static boolean readiesWith(Animal animal, ItemStack held) {
+        if (animal instanceof net.minecraft.world.entity.animal.equine.Llama) return held.is(net.minecraft.world.item.Items.HAY_BLOCK);
+        if (animal instanceof AbstractHorse && !(animal instanceof net.minecraft.world.entity.animal.camel.Camel)) {
+            return held.is(net.minecraft.world.item.Items.GOLDEN_CARROT) || held.is(net.minecraft.world.item.Items.GOLDEN_APPLE)
+                    || held.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE);
+        }
+        return animal.isFood(held);
+    }
+
+    private static net.minecraft.network.chat.Component breedFoodName(Animal animal) {
+        if (animal instanceof net.minecraft.world.entity.animal.equine.Llama) return T.t("animal.food_hay", "hay bales");
+        return T.t("animal.food_golden", "golden carrots or golden apples");
     }
 
     static boolean isAnimal(Entity entity) {
