@@ -249,6 +249,11 @@ final class DiffTest {
             saw("broke");
             return;
         }
+        // A stem that grew to full age while the batch settled makes fruit next, which the answer explains differently.
+        if (state.getBlock() instanceof net.minecraft.world.level.block.StemBlock && state.getValue(BlockStateProperties.AGE_7) == 7) {
+            saw("grown stem");
+            return;
+        }
         double chance = PlantCheck.growChance(level, pos);
         if (Double.isNaN(chance)) {
             fail("plants", c, "no chance for " + state);
@@ -313,17 +318,28 @@ final class DiffTest {
         }
         double predicted = blocked ? 0 : SpawnCheck.lightPassChance(level, spot);
         EntityType<?> zombie = Mc.entityType("zombie");
+        String lightBefore = lightAt(spot);
         int pass = 0;
         for (int i = 0; i < TRIES; i++) {
             if (SpawnPlacements.isSpawnPositionOk(zombie, level, spot)
                     && SpawnPlacements.checkSpawnRules(zombie, level, EntitySpawnReason.NATURAL, spot, rng)) pass++;
         }
+        // The light engine runs on its own thread; if it moved the light here meanwhile, this cell tells nothing.
+        if (!lightAt(spot).equals(lightBefore)) {
+            saw("light moved");
+            return;
+        }
         saw(predicted > 0 ? "can spawn" : "can't spawn");
         if (!agrees(predicted, pass)) {
             fail("spawn spots", c, "zombie rules pass " + pass + " of " + TRIES + " tries on " + floorState.getBlock().getName().getString()
                     + " under " + level.getBlockState(spot).getBlock().getName().getString() + ", the answer expects "
-                    + Math.round(predicted * TRIES) + " " + codes(answer));
+                    + Math.round(predicted * TRIES) + " " + codes(answer) + " light " + lightBefore);
         }
+    }
+
+    private static String lightAt(BlockPos spot) {
+        return "sky " + level.getBrightness(net.minecraft.world.level.LightLayer.SKY, spot) + " block " + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, spot)
+                + " now " + level.getMaxLocalRawBrightness(spot) + (level.isThundering() ? " thunder" : "");
     }
 
     // ---- redstone parts: answer's powered/unpowered vs the game's own state after an update ----
