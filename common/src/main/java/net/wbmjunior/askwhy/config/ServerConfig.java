@@ -33,7 +33,9 @@ public final class ServerConfig {
         if (Files.exists(file)) {
             try (Reader reader = Files.newBufferedReader(file)) {
                 props.load(reader);
-            } catch (IOException e) {
+            } catch (IOException | IllegalArgumentException e) {
+                // IllegalArgumentException: a broken unicode escape (backslash u) in a hand-edited file.
+                props.clear();
                 AskWhy.LOG.warn("Could not read {}, using defaults", file, e);
             }
         }
@@ -63,14 +65,19 @@ public final class ServerConfig {
 
     private static double parseDouble(String s, double def) {
         try {
-            return s == null ? def : Double.parseDouble(s.trim());
+            double v = s == null ? def : Double.parseDouble(s.trim());
+            return Double.isFinite(v) ? v : def;
         } catch (NumberFormatException e) {
             return def;
         }
     }
 
     private static boolean parseBool(String s, boolean def) {
-        return s == null ? def : Boolean.parseBoolean(s.trim());
+        if (s == null) return def;
+        String v = s.trim();
+        if (v.equalsIgnoreCase("true")) return true;
+        if (v.equalsIgnoreCase("false")) return false;
+        return def;
     }
 
     private static double clamp(double v, double min, double max) {

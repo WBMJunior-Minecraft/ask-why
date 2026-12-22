@@ -66,4 +66,14 @@ public final class Mc {
     public static BlockState redBed() {
         return Blocks.BED.pick(DyeColor.RED).defaultBlockState();
     }
+
+    /** A straw bed's foot half, or null where there are no straw beds (they came in 26.3). */
+    public static @org.jspecify.annotations.Nullable BlockState strawBed() {
+        return Blocks.STRAW_BED.defaultBlockState();
+    }
+
+    /** The bed breaks when you get up from it (straw beds, from 26.3). */
+    public static boolean bedBreaksOnLeave(BedRule rule) {
+        return rule.destroyOnLeave();
+    }
 }

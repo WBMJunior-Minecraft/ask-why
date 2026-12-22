@@ -68,6 +68,9 @@ public final class BedCheck implements Check {
             return a.build();
         }
 
+        // AbstractBedBlock.useWithoutItem stops at a bed someone else is in, and ServerPlayer.startSleepInBed
+        // stops at the range and space checks, all before it sets the spawn point.
+        boolean canUse = true;
         if (headState.getValue(BlockStateProperties.OCCUPIED)) {
             List<Villager> sleepers = level.getEntitiesOfClass(Villager.class, new AABB(head), LivingEntity::isSleeping);
             if (!sleepers.isEmpty()) {
@@ -75,6 +78,7 @@ public final class BedCheck implements Check {
                 a.glow(sleepers.get(0).getId());
             } else {
                 a.blocker("bed.occupied", T.t("bed.occupied", "Someone is already sleeping in this bed"));
+                canUse = false;
             }
         }
 
@@ -84,6 +88,7 @@ public final class BedCheck implements Check {
         if (!reachable(player, headCenter) && !reachable(player, footCenter)) {
             a.blocker("bed.too_far", T.t("bed.too_far",
                     "You're too far away: stand within 3 blocks of the bed, and no more than 2 above or below it"));
+            canUse = false;
         } else {
             a.fine("bed.close", T.t("bed.close", "You're close enough"));
         }
@@ -96,12 +101,19 @@ public final class BedCheck implements Check {
             a.blocker("bed.obstructed", T.t("bed.obstructed", "%s on top of the bed is in the way; the space above it must be clear",
                     level.getBlockState(blocking).getBlock().getName()));
             a.point(blocking);
+            canUse = false;
         }
 
-        if (rule.canSetSpawn(level)) {
+        if (rule.canSetSpawn(level) && canUse) {
             a.info("bed.spawn", T.t("bed.spawn", "Using this bed sets your spawn point here, even when you can't sleep"));
+        } else if (rule.canSetSpawn(level)) {
+            a.info("bed.spawn_later", T.t("bed.spawn_later", "Once you can use this bed, it sets your spawn point here, even when you can't sleep"));
         } else {
             a.info("bed.no_spawn", T.t("bed.no_spawn", "This bed can't set your spawn point here"));
+        }
+
+        if (Mc.bedBreaksOnLeave(rule)) {
+            a.info("bed.breaks_on_leave", T.t("bed.breaks_on_leave", "This bed breaks when you get up from it"));
         }
 
         if (!rule.canSleep(level)) {
@@ -144,7 +156,10 @@ public final class BedCheck implements Check {
         }
 
         int sinceRest = player.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
-        if (sinceRest >= PHANTOM_TICKS) {
+        // PhantomSpawner only runs while monsters spawn, with the spawn_phantoms rule on, and not on Peaceful.
+        boolean phantomsOn = level.isSpawningMonsters() && level.getGameRules().get(GameRules.SPAWN_PHANTOMS)
+                && level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL;
+        if (sinceRest >= PHANTOM_TICKS && phantomsOn) {
             a.info("bed.phantoms", T.t("bed.phantoms", "You haven't slept in %s days, so phantoms can come for you at night",
                     sinceRest / 24000));
         }

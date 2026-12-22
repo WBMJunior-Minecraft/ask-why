@@ -151,7 +151,10 @@ public final class PlantCheck implements Check {
             if (below.getValue(FarmlandBlock.MOISTURE) > 0) {
                 a.fine("plant.wet", T.t("plant.wet", "The farmland under it is wet"));
             } else {
-                a.slows("plant.dry", T.t("plant.dry", "The farmland under it is dry, so it grows about 3 times slower. Water within 4 blocks keeps it wet"));
+                Block crop = level.getBlockState(pos).getBlock();
+                double slower = chancePerTick(crop, level, pos, true) / chancePerTick(crop, level, pos, false);
+                a.slows("plant.dry", T.t("plant.dry", "The farmland under it is dry, so it grows about %s times slower than it would on wet farmland. Water within 4 blocks keeps it wet",
+                        Math.round(slower * 10) / 10.0));
             }
         }
     }
@@ -161,6 +164,11 @@ public final class PlantCheck implements Check {
      * grows with chance 1 / (floor(25 / speed) + 1).
      */
     static float growthSpeed(Block type, ServerLevel level, BlockPos pos) {
+        return growthSpeed(type, level, pos, false);
+    }
+
+    /** As above; with {@code allWet} it counts all the farmland under and around the crop as wet, as water nearby would make it. */
+    static float growthSpeed(Block type, ServerLevel level, BlockPos pos, boolean allWet) {
         float speed = 1.0F;
         BlockPos below = pos.below();
         for (int xx = -1; xx <= 1; xx++) {
@@ -169,7 +177,7 @@ public final class PlantCheck implements Check {
                 BlockState blockState = level.getBlockState(below.offset(xx, 0, zz));
                 if (blockState.is(BlockTags.GROWS_CROPS)) {
                     blockSpeed = 1.0F;
-                    if (blockState.getValueOrElse(FarmlandBlock.MOISTURE, 0) > 0) blockSpeed = 3.0F;
+                    if (blockState.getValueOrElse(FarmlandBlock.MOISTURE, 0) > 0 || (allWet && blockState.getBlock() instanceof FarmlandBlock)) blockSpeed = 3.0F;
                 }
                 if (xx != 0 || zz != 0) blockSpeed /= 4.0F;
                 speed += blockSpeed;
@@ -194,13 +202,25 @@ public final class PlantCheck implements Check {
                 || level.getBlockState(pos.east().south()).is(type) || level.getBlockState(pos.west().south()).is(type);
     }
 
+    /** The chance that one random tick grows the crop or stem at {@code pos} one step. */
+    public static double chancePerTick(ServerLevel level, BlockPos pos) {
+        return chancePerTick(level.getBlockState(pos).getBlock(), level, pos, false);
+    }
+
+    private static double chancePerTick(Block block, ServerLevel level, BlockPos pos, boolean allWet) {
+        double chance = 1.0 / ((int) (25.0F / growthSpeed(block, level, pos, allWet)) + 1);
+        // BeetrootBlock and TorchflowerCropBlock pass on only 2 of every 3 random ticks.
+        if (block instanceof net.minecraft.world.level.block.BeetrootBlock
+                || block instanceof net.minecraft.world.level.block.TorchflowerCropBlock) chance *= 2.0 / 3.0;
+        return chance;
+    }
+
     private static void growthChance(ServerLevel level, BlockPos pos, Block block, Answer.Builder a, int tickSpeed, int stagesLeft) {
-        float speed = growthSpeed(block, level, pos);
         if (crowded(block, level, pos)) {
             a.slows("plant.crowded", T.t("plant.crowded",
-                    "Same crop on two sides or on a diagonal halves its speed. Rows with a different crop (or a gap) between them grow faster"));
+                    "The same crop on a corner, or on both an east or west side and a north or south side, halves its speed. Single rows, or rows with a different crop or a gap between them, grow faster"));
         }
-        double chance = 1.0 / ((int) (25.0F / speed) + 1);
+        double chance = chancePerTick(block, level, pos, false);
         if (tickSpeed > 0) averageTime(a, tickSpeed, chance, stagesLeft);
     }
 

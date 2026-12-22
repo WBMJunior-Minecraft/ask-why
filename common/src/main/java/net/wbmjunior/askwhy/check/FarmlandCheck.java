@@ -39,7 +39,7 @@ public final class FarmlandCheck implements Check {
             a.fine("farmland.rain", T.t("farmland.rain", "Rain is keeping it wet for now"));
         } else {
             a.slows("farmland.no_water", T.t("farmland.no_water",
-                    "No water within 4 blocks across (on the same level or one above), so it dries out. Crops on dry farmland grow about 3 times slower"));
+                    "No water within 4 blocks across (on the same level or one above), so it dries out. Crops on dry farmland grow about half as fast"));
         }
         a.info("farmland.moisture", moisture > 0
                 ? T.t("farmland.wet", "Wet now (moisture %s of 7)", moisture)

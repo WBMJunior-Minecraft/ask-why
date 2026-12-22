@@ -119,12 +119,29 @@ public final class AskWhy {
             if (check instanceof SpawnCheck || !ServerConfig.enabled(check.subject())) continue;
             try {
                 Answer answer = check.explain(player, target);
-                if (answer != null) return answer;
+                if (answer != null) return idleRedstone(answer) ? null : answer;
             } catch (RuntimeException e) {
                 return null;
             }
         }
         return null;
+    }
+
+    /** Lines that only say a redstone part is switched off, with nothing near it that looks meant to power it. */
+    private static final java.util.Set<String> IDLE = java.util.Set.of("redstone.unpowered", "redstone.dust_off", "redstone.no_input");
+
+    /**
+     * Every door, lamp and rail in a world is unpowered most of the time, so the quick look keeps quiet
+     * about that and only speaks up when something else is wrong. Asking with the key still explains it.
+     */
+    private static boolean idleRedstone(Answer answer) {
+        boolean idle = false;
+        for (net.wbmjunior.askwhy.answer.Line line : answer.lines()) {
+            if (line.kind() != net.wbmjunior.askwhy.answer.Line.Kind.BLOCKER) continue;
+            if (!IDLE.contains(line.code())) return false;
+            idle = true;
+        }
+        return idle;
     }
 
     /** Runs the checks on a target. Never null: when nothing applies, says what Ask Why can explain. */
