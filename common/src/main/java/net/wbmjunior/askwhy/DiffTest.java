@@ -115,10 +115,24 @@ final class DiffTest {
             SEEN.clear();
             forEachCell(b.build);
             builtAt = tick;
+            lastPrint = 0;
+            printAt = tick;
             return false;
         }
         boolean lightIdle = !level.getChunkSource().getLightEngine().hasLightWork();
         if (tick < builtAt + SETTLE || (!lightIdle && tick < builtAt + GIVE_UP)) return false;
+        // The light engine can report idle and still relight a chunk later (CI saw it), so also wait
+        // until the light over the whole area has stayed the same for 5 ticks.
+        if (tick < builtAt + GIVE_UP) {
+            long now = lightPrint();
+            if (now != lastPrint || tick < printAt + 5) {
+                if (now != lastPrint) {
+                    lastPrint = now;
+                    printAt = tick;
+                }
+                return false;
+            }
+        }
         forEachCell(c -> {
             scenes++;
             try {
@@ -131,6 +145,20 @@ final class DiffTest {
         batch++;
         builtAt = -1;
         return batch >= BATCHES.size();
+    }
+
+    private static long lastPrint;
+    private static int printAt;
+
+    /** A fingerprint of the light over the test area, to tell when it has stopped changing. */
+    private static long lightPrint() {
+        long h = 17;
+        int size = GRID * STEP + 8;
+        for (int x = 0; x < size; x++) for (int z = 0; z < size; z++) for (int y = 1; y <= 3; y++) {
+            BlockPos p = region.offset(x, y, z);
+            h = h * 31 + level.getBrightness(net.minecraft.world.level.LightLayer.SKY, p) * 16L + level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, p);
+        }
+        return h;
     }
 
     private static void command(String cmd) {
@@ -260,6 +288,7 @@ final class DiffTest {
             return;
         }
         double predicted = answer.blocked() || answer.has("plant.grown") ? 0 : chance;
+        String lightBefore = lightAt(pos);
         int grew = 0;
         for (int i = 0; i < TRIES; i++) {
             set(pos, state, 2 | 16);
@@ -267,10 +296,14 @@ final class DiffTest {
             if (level.getBlockState(pos) != state) grew++;
         }
         set(pos, state, 2 | 16);
+        if (!lightAt(pos).equals(lightBefore)) {
+            saw("light moved");
+            return;
+        }
         saw(predicted > 0 ? "grows" : "stopped");
         if (!agrees(predicted, grew)) {
             fail("plants", c, state.getBlock().getName().getString() + " grew " + grew + " of " + TRIES + " random ticks, the answer expects "
-                    + Math.round(predicted * TRIES) + " " + codes(answer) + " light " + level.getRawBrightness(pos, 0));
+                    + Math.round(predicted * TRIES) + " " + codes(answer) + " light " + lightBefore);
         }
     }
 
