@@ -64,7 +64,14 @@ final class SelfTest {
     private static BlockPos o;
     private static final List<Entity> spawned = new ArrayList<>();
 
-    static void run(MinecraftServer server) {
+    private static boolean starting;
+
+    /** Every mod has finished its own start-up by the first tick; Jade isn't ready for a player before that. */
+    static void runNextTick() {
+        starting = true;
+    }
+
+    private static void run(MinecraftServer server) {
         failures = new ArrayList<>();
         try {
             level = server.overworld();
@@ -90,6 +97,11 @@ final class SelfTest {
     }
 
     static void tick(MinecraftServer server) {
+        if (starting) {
+            starting = false;
+            run(server);
+            return;
+        }
         if (ticks < 0) return;
         ticks++;
         if (builtAt < 0 && ticks >= BUILD_AT && (chunksLoaded() || ticks >= GIVE_UP / 2)) {

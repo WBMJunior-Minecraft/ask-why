@@ -59,7 +59,7 @@ public final class AskWhy {
     }
 
     public static void onServerStarted(MinecraftServer server) {
-        if (SelfTest.enabled()) SelfTest.run(server);
+        if (SelfTest.enabled()) SelfTest.runNextTick();
     }
 
     public static void onServerTick(MinecraftServer server) {
