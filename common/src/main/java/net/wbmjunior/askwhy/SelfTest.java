@@ -336,7 +336,7 @@ final class SelfTest {
         expect("llama beside a trader llama", Target.of(llama), "animal.partner");
         // Monsters don't spawn near the world spawn point's coordinates in the Nether either.
         ServerLevel nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-        BlockPos netherSpot = level.getSharedSpawnPos().atY(60);
+        BlockPos netherSpot = level.getSharedSpawnPos();
         if (!net.wbmjunior.askwhy.check.SpawnCheck.explainSpot(nether, player, netherSpot, netherSpot.below()).has("spawn.near_spawn")) {
             failures.add("Nether spot at the world spawn's coordinates: no warning");
         }
