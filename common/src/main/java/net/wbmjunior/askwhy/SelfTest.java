@@ -70,7 +70,8 @@ final class SelfTest {
             level = server.overworld();
             server.setDifficulty(Difficulty.NORMAL, true);
             BlockPos spawn = level.getRespawnData().pos();
-            o = new BlockPos(spawn.getX(), 200, spawn.getZ());
+            // Above the highest mountains, so the scenes never end up inside one.
+            o = new BlockPos(spawn.getX(), 280, spawn.getZ());
             // Keep the scene's chunks loaded from the start: mobs aren't saved away when the fake
             // player's chunks load slowly (a fresh world on NeoForge did this in CI), and an earlier
             // run's mobs are loaded in time to be cleared before building.
@@ -147,7 +148,7 @@ final class SelfTest {
                 && level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, torchSpot()) > 0;
     }
 
-    // Scene positions, all relative to o (the platform's centre at y 200).
+    // Scene positions, all relative to o (the platform's centre at y 280).
     private static BlockPos bedFoot() { return o.offset(2, 1, 0); }
     private static BlockPos wheat() { return o.offset(-4, 2, -4); }
     private static BlockPos glassSpot() { return o.offset(6, 1, 0); }
@@ -277,6 +278,9 @@ final class SelfTest {
         v.setVillagerData(v.getVillagerData().withProfession(level.registryAccess(),
                 net.minecraft.world.entity.npc.villager.VillagerProfession.FARMER));
         bugMobs.add(farmer);
+        // A llama and a trader llama.
+        bugMobs.add(spawn(Mc.entityType("llama"), o.offset(-3, 1, 8), false));
+        bugMobs.add(spawn(Mc.entityType("trader_llama"), o.offset(-3, 1, 10), false));
         spawned.addAll(bugMobs);
     }
 
@@ -332,6 +336,16 @@ final class SelfTest {
         donkey.setInLove(null);
         Answer mule = expect("horse beside a donkey", Target.of(horse));
         if (mule.has("animal.no_partner_none") || mule.has("animal.no_partner")) failures.add("horse beside a donkey: " + codes(mule));
+
+        // Llamas and trader llamas breed with each other: a llama looks for any kind of llama.
+        net.minecraft.world.entity.animal.equine.AbstractHorse llama = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(3);
+        net.minecraft.world.entity.animal.equine.AbstractHorse trader = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(4);
+        for (var l : List.of(llama, trader)) {
+            l.setTamed(true);
+            l.setInLove(null);
+        }
+        if (!llama.canMate(trader)) failures.add("the game doesn't let a llama mate with a trader llama");
+        expect("llama beside a trader llama", Target.of(llama), "animal.partner");
 
         // Asking about a villager doesn't roll its trades.
         Entity farmer = bugMobs.get(2);

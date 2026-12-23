@@ -71,12 +71,16 @@ public final class AnimalCheck implements Check {
 
         if (animal.isInLove()) {
             a.fine("animal.in_love", T.t("animal.in_love", "It's ready to breed for another %s", T.duration(animal.getInLoveTime())));
-            // BreedGoal: horses and donkeys look for any AbstractHorse (they make mules), others for their own kind.
+            // BreedGoal: horses and donkeys look for any AbstractHorse (they make mules), others for their own
+            // class. A trader llama is a Llama too, so a llama walks to one and they breed.
             boolean crossBreeds = animal instanceof net.minecraft.world.entity.animal.equine.Horse
                     || animal instanceof net.minecraft.world.entity.animal.equine.Donkey;
             List<? extends Animal> nearby = animal.level().getEntitiesOfClass(Animal.class,
                     animal.getBoundingBox().inflate(PARTNER_RANGE), other -> other != animal && other.isAlive()
-                            && (other.getClass() == animal.getClass() || (crossBreeds
+                            && (other.getClass() == animal.getClass()
+                                || (animal instanceof net.minecraft.world.entity.animal.equine.Llama
+                                    && other instanceof net.minecraft.world.entity.animal.equine.Llama)
+                                || (crossBreeds
                                     && (other instanceof net.minecraft.world.entity.animal.equine.Horse
                                         || other instanceof net.minecraft.world.entity.animal.equine.Donkey))));
             // It walks to one it can mate with; if only a mismatched one is ready, say that one can't.
