@@ -77,6 +77,7 @@ final class SelfTest {
             for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
                 for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
                     level.setChunkForced(cx, cz, true);
+            DiffTest.preload(level, diffArea());
             player = join(server);
             player.setGameMode(GameType.SURVIVAL);
             player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
@@ -100,6 +101,16 @@ final class SelfTest {
                 failures.add("building: " + t);
                 finish(server);
             }
+        } else if (comparing) {
+            boolean done;
+            try {
+                done = DiffTest.tick();
+            } catch (Throwable t) {
+                AskWhy.LOG.error("Self-test error", t);
+                failures.add("comparing: " + t);
+                done = true;
+            }
+            if (done) finish(server);
         } else if (builtAt >= 0 && ticks >= builtAt + ASK_AFTER && (settled() || ticks >= GIVE_UP)) {
             AskWhy.LOG.info("Self-test asking at tick {} (built at {})", ticks, builtAt);
             try {
@@ -108,8 +119,18 @@ final class SelfTest {
                 AskWhy.LOG.error("Self-test error", t);
                 failures.add("asking: " + t);
             }
-            finish(server);
+            // Then compare answers with the game's own behaviour over many random scenes.
+            player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+            DiffTest.start(level, player, diffArea(), failures);
+            comparing = true;
         }
+    }
+
+    private static boolean comparing;
+
+    /** Where the random comparison scenes go: beside the main platform, over 24 blocks from the world spawn. */
+    private static BlockPos diffArea() {
+        return o.offset(30, 0, -36);
     }
 
     private static boolean chunksLoaded() {
@@ -185,6 +206,187 @@ final class SelfTest {
         spawned.add(spawn(Mc.entityType("cow"), o.offset(-6, 1, -2), true));
         spawned.add(spawn(Mc.entityType("pig"), o.offset(-9, 1, -3), false));
         spawned.add(spawn(Mc.entityType("villager"), o.offset(0, 1, -3), false));
+        buildBugScenes();
+    }
+
+    // Scenes for the bugs found before 1.0.0's release. Each is checked in askBugScenes().
+    private static BlockPos doorLow() { return o.offset(-10, 1, 10); }
+    private static BlockPos railFar() { return o.offset(-6, 1, 12); }
+    private static BlockPos dispenser() { return o.offset(2, 1, 10); }
+    private static BlockPos slimePiston() { return o.offset(6, 1, 10); }
+    private static BlockPos plainDoor() { return o.offset(10, 1, 10); }
+    private static BlockPos strawFoot() { return o.offset(-10, 1, -11); }
+    private static BlockPos openWheat() { return o.offset(8, 1, 6); }
+    private static BlockPos openBeetroot() { return o.offset(11, 1, 6); }
+    private static final List<Entity> bugMobs = new ArrayList<>();
+
+    private static void buildBugScenes() {
+        bugMobs.clear();
+        // A door powered only at its top half: the game opens it, since either half counts.
+        BlockState door = Blocks.OAK_DOOR.defaultBlockState().setValue(HorizontalDirectionalBlock.FACING, Direction.NORTH);
+        set(doorLow(), door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        set(doorLow().above(), door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        set(doorLow().above().west(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+
+        // Two powered rails in a row, the far one powered through the near one.
+        BlockState rail = Blocks.POWERED_RAIL.defaultBlockState()
+                .setValue(BlockStateProperties.RAIL_SHAPE_STRAIGHT, net.minecraft.world.level.block.state.properties.RailShape.EAST_WEST);
+        set(railFar(), rail);
+        set(railFar().west(), rail);
+        set(railFar().west(2), Blocks.REDSTONE_BLOCK.defaultBlockState());
+
+        // A dispenser with power only next to the space above it (quasi-connectivity, as for pistons).
+        set(dispenser(), Blocks.DISPENSER.defaultBlockState());
+        set(dispenser().above().east(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+
+        // A powered piston whose slime block drags a stone along, and obsidian stands in that stone's way.
+        set(slimePiston(), Blocks.PISTON.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.EAST));
+        set(slimePiston().east(), Blocks.SLIME_BLOCK.defaultBlockState());
+        set(slimePiston().east().north(), Blocks.STONE.defaultBlockState());
+        set(slimePiston().east().north().east(), Blocks.OBSIDIAN.defaultBlockState());
+        set(slimePiston().west(), Blocks.LEVER.defaultBlockState()
+                .setValue(LeverBlock.FACE, AttachFace.FLOOR)
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.WEST)
+                .setValue(LeverBlock.POWERED, true));
+
+        // An ordinary door with no redstone anywhere near.
+        set(plainDoor(), door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
+        set(plainDoor().above(), door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+
+        // A straw bed (26.3 and later), which breaks when you get up.
+        BlockState straw = Mc.strawBed();
+        if (straw != null) {
+            straw = straw.setValue(HorizontalDirectionalBlock.FACING, Direction.EAST);
+            set(strawFoot(), straw.setValue(BlockStateProperties.BED_PART, BedPart.FOOT));
+            set(strawFoot().east(), straw.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
+        }
+
+        // Wheat and beetroot side by side in the open on wet farmland, to compare their growth times.
+        for (BlockPos crop : new BlockPos[] {openWheat(), openBeetroot()}) {
+            set(crop.below(), Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7));
+        }
+        set(openWheat(), Blocks.WHEAT.defaultBlockState());
+        set(openBeetroot(), Blocks.BEETROOTS.defaultBlockState());
+
+        // A tamed horse and a tamed donkey, both ready to breed (they make a mule).
+        bugMobs.add(spawn(Mc.entityType("horse"), o.offset(9, 1, -10), false));
+        bugMobs.add(spawn(Mc.entityType("donkey"), o.offset(11, 1, -10), false));
+        // A farmer whose trades haven't been rolled yet.
+        Entity farmer = spawn(Mc.entityType("villager"), o.offset(9, 1, 0), false);
+        net.minecraft.world.entity.npc.villager.Villager v = (net.minecraft.world.entity.npc.villager.Villager) farmer;
+        v.setVillagerData(v.getVillagerData().withProfession(level.registryAccess(),
+                net.minecraft.world.entity.npc.villager.VillagerProfession.FARMER));
+        bugMobs.add(farmer);
+        spawned.addAll(bugMobs);
+    }
+
+    private static void askBugScenes() {
+        // Doors open when either half is powered.
+        Answer door = expect("door powered at the top", Target.block(doorLow(), Direction.NORTH));
+        if (door.has("redstone.unpowered")) failures.add("door powered at the top: says no power reaches it, got " + codes(door));
+
+        // Powered rails pass power along up to 8 rails.
+        Answer rail = expect("rail powered through a rail", Target.block(railFar(), Direction.UP));
+        if (rail.has("redstone.unpowered")) failures.add("rail powered through a rail: says no power reaches it, got " + codes(rail));
+
+        // Dispensers, like pistons, count power next to the space above them.
+        Answer disp = expect("dispenser powered from above", Target.block(dispenser(), Direction.UP));
+        if (disp.has("redstone.unpowered") || !disp.has("redstone.quasi")) failures.add("dispenser powered from above: got " + codes(disp));
+
+        // A piston that can't push because of what the slime block drags along still gets a reason.
+        Answer slime = expect("piston with slime and obsidian", Target.block(slimePiston(), Direction.UP));
+        if (!slime.blocked() || !slime.blocks().contains(slimePiston().east().north().east())) {
+            failures.add("piston with slime and obsidian: no reason given, got " + codes(slime));
+        }
+
+        // The quick look (Jade's line) doesn't call an ordinary door broken.
+        Answer quietDoor = AskWhy.explainQuietly(player, Target.block(plainDoor(), Direction.NORTH));
+        if (quietDoor != null && net.wbmjunior.askwhy.answer.Summary.of(quietDoor) != null) {
+            failures.add("quick look: plain door shows a problem " + codes(quietDoor));
+        }
+
+        // Straw beds break when you get up.
+        if (Mc.strawBed() != null) expect("straw bed", Target.block(strawFoot(), Direction.UP), "bed.breaks_on_leave");
+
+        // Beetroot skips a third of its random ticks, so it grows 2/3 as fast as wheat on the same soil.
+        double wheatChance = net.wbmjunior.askwhy.check.PlantCheck.chancePerTick(level, openWheat());
+        double beetChance = net.wbmjunior.askwhy.check.PlantCheck.chancePerTick(level, openBeetroot());
+        if (Math.abs(beetChance - wheatChance * 2.0 / 3.0) > 1e-9) {
+            failures.add("beetroot growth chance " + beetChance + ", expected 2/3 of wheat's " + wheatChance);
+        }
+
+        // Dry farmland: the slowdown named is the real one. The dark wheat sits on dry farmland ringed by stone,
+        // so wet farmland would make it 13/7 = about 1.9 times faster, not 3.
+        Answer dry = AskWhy.explain(player, Target.block(wheat(), Direction.UP));
+        String dryText = lineText(dry, "plant.dry");
+        if (dryText == null || !dryText.contains("1.9")) failures.add("dry farmland slowdown: " + dryText);
+        String farmText = lineText(AskWhy.explain(player, Target.block(wheat().below(), Direction.UP)), "farmland.no_water");
+        if (farmText == null || farmText.contains("3 times")) failures.add("dry farmland: " + farmText);
+
+        // A horse can breed with a donkey.
+        net.minecraft.world.entity.animal.equine.AbstractHorse horse = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(0);
+        net.minecraft.world.entity.animal.equine.AbstractHorse donkey = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(1);
+        horse.setTamed(true);
+        donkey.setTamed(true);
+        horse.setInLove(null);
+        donkey.setInLove(null);
+        Answer mule = expect("horse beside a donkey", Target.of(horse));
+        if (mule.has("animal.no_partner_none") || mule.has("animal.no_partner")) failures.add("horse beside a donkey: " + codes(mule));
+
+        // Asking about a villager doesn't roll its trades.
+        Entity farmer = bugMobs.get(2);
+        AskWhy.explain(player, Target.of(farmer));
+        if (((net.wbmjunior.askwhy.mixin.AbstractVillagerAccessor) farmer).askwhy$offers() != null) {
+            failures.add("asking about a farmer rolled its trades");
+        }
+
+        // Phantoms: no warning when the game rule keeps them away.
+        net.minecraft.stats.Stat<?> sinceRest = net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.TIME_SINCE_REST);
+        player.getStats().setValue(player, sinceRest, 80000);
+        level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_PHANTOMS, false, level.getServer());
+        Answer noPhantoms = AskWhy.explain(player, Target.block(bedFoot(), Direction.UP));
+        if (noPhantoms.has("bed.phantoms")) failures.add("phantom warning with spawn_phantoms off");
+        level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_PHANTOMS, true, level.getServer());
+        player.getStats().setValue(player, sinceRest, 0);
+
+        // Spawn point: too far from the bed, using it doesn't set your spawn.
+        player.snapTo(o.getX() - 8.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+        Answer far = AskWhy.explain(player, Target.block(bedFoot(), Direction.UP));
+        if (!far.has("bed.too_far") || far.has("bed.spawn")) failures.add("bed from too far: " + codes(far));
+        player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+
+        // Restocks: after two, a villager can restock again half a day after the last one, not only "tomorrow".
+        Answer.Builder twice = new Answer.Builder(net.minecraft.network.chat.Component.literal("restock"));
+        net.wbmjunior.askwhy.check.VillagerCheck.restock(twice, 100000, 2, 100000 - 100);
+        Answer twiceA = twice.build();
+        String twiceText = lineText(twiceA, "villager.restocked_twice");
+        if (twiceText == null || twiceText.contains("tomorrow")) failures.add("restocked twice: " + twiceText);
+        Answer.Builder later = new Answer.Builder(net.minecraft.network.chat.Component.literal("restock"));
+        net.wbmjunior.askwhy.check.VillagerCheck.restock(later, 100000, 2, 100000 - 13000);
+        if (later.build().has("villager.restocked_twice")) failures.add("restocked twice half a day ago still blocks");
+
+        // A second press opens the details only while you still look at the same thing (with closing on look-away off, the panel stays up).
+        if (net.wbmjunior.askwhy.answer.PressRule.opensDetails(true, false, true, true)) failures.add("second press looking elsewhere opened the old answer");
+        if (!net.wbmjunior.askwhy.answer.PressRule.opensDetails(true, false, true, false)) failures.add("second press on the same thing didn't open the details");
+
+        // A broken settings file doesn't stop the server, and a range of NaN falls back to the default.
+        try {
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("askwhy-config");
+            java.nio.file.Files.writeString(dir.resolve("askwhy-server.properties"), "range=NaN\nbad\\uZZZZ=1\n");
+            net.wbmjunior.askwhy.config.ServerConfig.load(dir);
+            if (!Double.isFinite(net.wbmjunior.askwhy.config.ServerConfig.range)) failures.add("config: range is " + net.wbmjunior.askwhy.config.ServerConfig.range);
+            java.nio.file.Files.writeString(dir.resolve("askwhy-client.properties"), "panelSeconds=\\u12\n");
+            net.wbmjunior.askwhy.config.ClientConfig.load(dir);
+        } catch (Throwable t) {
+            failures.add("config: a broken file threw " + t);
+        } finally {
+            net.wbmjunior.askwhy.config.ServerConfig.range = 24;
+        }
+    }
+
+    private static @org.jspecify.annotations.Nullable String lineText(Answer answer, String code) {
+        for (net.wbmjunior.askwhy.answer.Line line : answer.lines()) if (line.code().equals(code)) return line.text().getString();
+        return null;
     }
 
     private static void ask() {
@@ -243,6 +445,8 @@ final class SelfTest {
         if (!cut.equals("Too dark")) failures.add("summary shorten gave '" + cut + "'");
         cut = net.wbmjunior.askwhy.answer.Summary.shorten("You can only sleep at night or during a thunderstorm", 32);
         if (cut.length() > 32 || !cut.endsWith("…")) failures.add("summary long cut gave '" + cut + "'");
+
+        askBugScenes();
 
         if (AskWhy.toChat(sample).getString().isEmpty()) failures.add("chat text empty");
         if (!AskWhy.commandRegistered) failures.add("no /askwhy command");
@@ -314,6 +518,7 @@ final class SelfTest {
 
     private static void finish(MinecraftServer server) {
         ticks = -1;
+        comparing = false;
         builtAt = -1;
         if (failures.isEmpty()) {
             AskWhy.LOG.info("ASKWHY SELFTEST PASSED");

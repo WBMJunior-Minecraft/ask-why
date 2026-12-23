@@ -4,6 +4,7 @@
   "package": "net.wbmjunior.askwhy.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "AbstractVillagerAccessor",
     "DiodeBlockInvoker",
     "StemBlockAccessor",
     "VillagerAccessor"

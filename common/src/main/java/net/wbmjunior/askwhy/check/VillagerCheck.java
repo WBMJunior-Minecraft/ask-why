@@ -11,11 +11,13 @@ import net.wbmjunior.askwhy.compat.Mc;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
 import net.wbmjunior.askwhy.mixin.VillagerAccessor;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -27,6 +29,7 @@ public final class VillagerCheck implements Check {
     static final int VILLAGE_RANGE = 48;
     /** Villager.allowedToRestock: a second restock needs 2400 ticks after the first. */
     static final long RESTOCK_GAP = 2400L;
+    static final long HALF_DAY = 12000L;
     static final int FOOD_TO_BREED = 12;
 
     @Override
@@ -68,13 +71,15 @@ public final class VillagerCheck implements Check {
             }
             int outOfStock = 0;
             int total = 0;
-            for (MerchantOffer offer : villager.getOffers()) {
+            // Read the trades without rolling them: getOffers() makes them on first use.
+            MerchantOffers offers = ((net.wbmjunior.askwhy.mixin.AbstractVillagerAccessor) villager).askwhy$offers();
+            for (MerchantOffer offer : offers == null ? List.<MerchantOffer>of() : offers) {
                 total++;
                 if (offer.isOutOfStock()) outOfStock++;
             }
             if (outOfStock > 0) {
                 a.slows("villager.sold_out", T.t("villager.sold_out", "%s of its %s trades are sold out until it restocks", outOfStock, total));
-                restock(level, data, a);
+                restock(a, level.getGameTime(), data.askwhy$restocksToday(), data.askwhy$lastRestock());
             } else if (total > 0) {
                 a.fine("villager.stocked", T.t("villager.stocked", "All %s trades are in stock", total));
             }
@@ -105,11 +110,12 @@ public final class VillagerCheck implements Check {
         return a.build();
     }
 
-    private static void restock(ServerLevel level, VillagerAccessor data, Answer.Builder a) {
-        int today = data.askwhy$restocksToday();
-        long since = level.getGameTime() - data.askwhy$lastRestock();
-        if (today >= 2) {
-            a.blocker("villager.restocked_twice", T.t("villager.restocked_twice", "It already restocked twice today. It restocks again tomorrow"));
+    /** Villager.shouldRestock and allowedToRestock: two restocks, 2 minutes apart, and the count resets half a day after the last one. */
+    public static void restock(Answer.Builder a, long now, int today, long lastRestock) {
+        long since = now - lastRestock;
+        if (today >= 2 && since <= HALF_DAY) {
+            a.blocker("villager.restocked_twice", T.t("villager.restocked_twice",
+                    "It already restocked twice. It can restock again in %s, or sooner if a new day starts", T.duration(HALF_DAY - since + 1)));
         } else if (today == 1 && since <= RESTOCK_GAP) {
             a.slows("villager.restock_wait", T.t("villager.restock_wait", "It restocked a moment ago and can restock again in %s", T.duration(RESTOCK_GAP - since + 1)));
         } else {

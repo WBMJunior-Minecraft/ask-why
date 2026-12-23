@@ -165,7 +165,8 @@ public final class AskWhyClient {
             if (pressUsed) continue;
             pressUsed = true;
             Answer shown = answer;
-            if (shown != null && ticksLeft > FADE && !expanded && shownLines(shown, false).size() < shown.lines().size()) {
+            if (shown != null && net.wbmjunior.askwhy.answer.PressRule.opensDetails(ticksLeft > FADE, expanded,
+                    shownLines(shown, false).size() < shown.lines().size(), lookedAway(mc))) {
                 // A second press on the same thing opens the details instead of asking again.
                 expanded = true;
                 ticksLeft = showTicks();

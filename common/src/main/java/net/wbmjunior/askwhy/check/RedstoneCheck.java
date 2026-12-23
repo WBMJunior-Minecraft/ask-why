@@ -7,13 +7,17 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.ComparatorBlock;
 import net.minecraft.world.level.block.DiodeBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.HopperBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
+import net.minecraft.world.level.block.PoweredRailBlock;
 import net.minecraft.world.level.block.RepeaterBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
 import net.wbmjunior.askwhy.compat.Mc;
@@ -228,25 +232,61 @@ public final class RedstoneCheck implements Check {
         return a.build();
     }
 
+    /**
+     * Finds why PistonStructureResolver refused, by walking the same blocks it does: the line in front,
+     * then everything slime or honey drags along, each with its own line in front of it.
+     */
     private static void explainPush(ServerLevel level, BlockPos pos, Direction facing, Answer.Builder a) {
-        BlockPos p = pos.relative(facing);
-        int count = 0;
-        for (int i = 0; i < PistonStructureResolver.MAX_PUSH_DEPTH + 1; i++, p = p.relative(facing)) {
+        java.util.LinkedHashSet<BlockPos> moving = new java.util.LinkedHashSet<>();
+        java.util.ArrayDeque<BlockPos> sticky = new java.util.ArrayDeque<>();
+        if (pushLine(level, pos, facing, pos.relative(facing), true, moving, sticky, a)) {
+            while (!sticky.isEmpty()) {
+                BlockPos s = sticky.poll();
+                BlockState glue = level.getBlockState(s);
+                for (Direction d : Direction.values()) {
+                    if (d == facing) continue;
+                    BlockPos n = s.relative(d);
+                    if (moving.contains(n) || !sticks(glue, level.getBlockState(n))) continue;
+                    if (!pushLine(level, pos, facing, n, false, moving, sticky, a)) return;
+                }
+            }
+            a.blocker("redstone.push_other", T.t("redstone.push_other", "Something attached by slime or honey can't be moved, or it would push more than 12 blocks"));
+        }
+    }
+
+    /** One line of blocks to push, from {@code start} forward. Returns false once it has named the blocker. */
+    private static boolean pushLine(ServerLevel level, BlockPos piston, Direction facing, BlockPos start, boolean head,
+                                    java.util.Set<BlockPos> moving, java.util.Deque<BlockPos> sticky, Answer.Builder a) {
+        for (BlockPos p = start; ; p = p.relative(facing)) {
             BlockState s = level.getBlockState(p);
-            if (s.isAir() || Mc.popsWhenPushed(s)) return;
-            if (!PistonBaseBlock.isPushable(s, level, p, facing, true, facing)) {
+            if (s.isAir() || moving.contains(p)) return true;
+            boolean attached = !head && p.equals(start);
+            if (attached && !PistonBaseBlock.isPushable(s, level, p, facing, false, facing)) return true; // stays behind
+            if (!attached && Mc.popsWhenPushed(s)) return true;
+            if (p.equals(piston) || !PistonBaseBlock.isPushable(s, level, p, facing, true, facing)) {
                 a.point(p);
                 a.blocker("redstone.immovable", T.t("redstone.immovable", "It can't move %s (marked). Obsidian, bedrock, chests with items and some other blocks never move", s.getBlock().getName()));
-                return;
+                return false;
             }
-            count++;
-            if (count > PistonStructureResolver.MAX_PUSH_DEPTH) {
+            moving.add(p);
+            if (isSticky(s)) sticky.add(p);
+            if (moving.size() > PistonStructureResolver.MAX_PUSH_DEPTH) {
                 a.point(p);
-                a.blocker("redstone.too_many", T.t("redstone.too_many", "More than 12 blocks in a row in front of it. A piston pushes 12 at most"));
-                return;
+                a.blocker("redstone.too_many", T.t("redstone.too_many", "It would push more than 12 blocks. A piston pushes 12 at most"));
+                return false;
             }
         }
-        a.blocker("redstone.push_other", T.t("redstone.push_other", "Something attached by slime or honey can't be moved, or it would push more than 12 blocks"));
+    }
+
+    private static boolean isSticky(BlockState s) {
+        return s.is(net.minecraft.world.level.block.Blocks.SLIME_BLOCK) || s.is(net.minecraft.world.level.block.Blocks.HONEY_BLOCK);
+    }
+
+    /** Slime and honey hold on to every block next to them except each other. */
+    private static boolean sticks(BlockState a, BlockState b) {
+        if (a.is(net.minecraft.world.level.block.Blocks.HONEY_BLOCK) && b.is(net.minecraft.world.level.block.Blocks.SLIME_BLOCK)) return false;
+        if (a.is(net.minecraft.world.level.block.Blocks.SLIME_BLOCK) && b.is(net.minecraft.world.level.block.Blocks.HONEY_BLOCK)) return false;
+        return isSticky(a) || isSticky(b);
     }
 
     private static Answer hopper(ServerLevel level, BlockPos pos, BlockState state) {
@@ -263,9 +303,43 @@ public final class RedstoneCheck implements Check {
     private static Answer consumer(ServerLevel level, BlockPos pos, BlockState state) {
         Answer.Builder a = new Answer.Builder(state.getBlock().getName());
         boolean powered = sources(level, pos, null, a);
+        if (!powered && state.getBlock() instanceof DoorBlock) {
+            // DoorBlock.neighborChanged: power at either half opens the whole door.
+            boolean lower = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER;
+            BlockPos other = lower ? pos.above() : pos.below();
+            if (level.getBlockState(other).is(state.getBlock()) && sources(level, other, null, a)) {
+                powered = true;
+                a.info("redstone.door_half", lower
+                        ? T.t("redstone.door_top", "That power reaches the door's top half. A door opens when either half is powered")
+                        : T.t("redstone.door_bottom", "That power reaches the door's bottom half. A door opens when either half is powered"));
+            }
+        }
+        if (!powered && state.getBlock() instanceof DispenserBlock) {
+            // DispenserBlock.neighborChanged: power next to the space above counts too, as for pistons.
+            boolean fromAbove = false;
+            BlockPos above = pos.above();
+            for (Direction d : Direction.values()) {
+                if (d != Direction.DOWN && level.hasSignal(above.relative(d), d)) {
+                    fromAbove = true;
+                    a.point(above.relative(d));
+                }
+            }
+            if (fromAbove) {
+                powered = true;
+                a.info("redstone.quasi", T.t("redstone.quasi_dispenser", "It's only powered through the space above it (marked). Dispensers and droppers count that, but only notice when a block next to them changes"));
+            }
+        }
+        if (!powered && state.getBlock() instanceof PoweredRailBlock && state.getValue(PoweredRailBlock.POWERED)) {
+            // PoweredRailBlock.findPoweredRailSignal: power passes along up to 8 connected rails.
+            powered = true;
+            a.fine("redstone.rail_chain", T.t("redstone.rail_chain", "Powered through the rails it connects to. Powered and activator rails pass power along up to 8 rails"));
+        }
         if (!powered) {
             nearMisses(level, pos, a);
             a.blocker("redstone.unpowered", T.t("redstone.unpowered", "No redstone power reaches it"));
+            if (state.getBlock() instanceof PoweredRailBlock) {
+                a.info("redstone.rail_reach", T.t("redstone.rail_reach", "A rail can also be powered through up to 8 connected rails of the same kind"));
+            }
         }
         return a.build();
     }
