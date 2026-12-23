@@ -2,10 +2,9 @@ package net.wbmjunior.askwhy.fabric;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.KeyMapping;
 import net.wbmjunior.askwhy.client.AskWhyClient;
 import net.wbmjunior.askwhy.network.AnswerPayload;
 import net.wbmjunior.askwhy.network.AskPayload;
@@ -16,7 +15,7 @@ public final class AskWhyFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         net.wbmjunior.askwhy.config.ClientConfig.load(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir());
-        KeyMappingHelper.registerKeyMapping(AskWhyClient.createKey(KeyMapping.Category.register(AskWhyClient.CATEGORY_ID)));
+        KeyBindingHelper.registerKeyBinding(AskWhyClient.createKey());
         ClientPlayNetworking.registerGlobalReceiver(AnswerPayload.TYPE, (payload, context) -> AskWhyClient.onAnswer(payload));
         ClientNetwork.Holder.instance = new ClientNetwork() {
             @Override

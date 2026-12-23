@@ -2,7 +2,7 @@
 
 ## 1.0.0
 
-First release. Look at something that isn't working and press **Y**: Ask Why tells you why, in plain words.
+First release for Minecraft 1.21.1, with the same features as Ask Why for 26.x and every answer checked against the 1.21.1 game. Look at something that isn't working and press **Y**: Ask Why tells you why, in plain words.
 
 - Beds: night or storm, monsters nearby (they glow), too far, someone already in it, wrong dimension.
 - Plants: crops, saplings, stems, sugar cane, cactus, nether wart, berries and farmland: light, water, room, soil and how long growth takes.
@@ -13,7 +13,7 @@ First release. Look at something that isn't working and press **Y**: Ask Why tel
 - Settings from Mod Menu on Fabric or the Mods list on NeoForge.
 - Optional Jade line: with Jade installed, Jade's tooltip shows one short Ask Why line, like "✖ Only at night  Y for why".
 - Runs on the server, so the answers match the world. Players without the mod can use `/askwhy`.
-- Minecraft 26.1 to 26.4 (26.4.1 included), on Fabric and NeoForge. Each Minecraft version has its own jar.
+- Minecraft 1.21.1, on Fabric and NeoForge.
 
 ## 0.3.0 (test build, not published)
 

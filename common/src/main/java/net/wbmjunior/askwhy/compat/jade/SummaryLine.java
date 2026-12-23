@@ -3,7 +3,7 @@ package net.wbmjunior.askwhy.compat.jade;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.answer.Summary;
 import net.wbmjunior.askwhy.answer.T;
@@ -57,7 +57,7 @@ final class SummaryLine<A extends Accessor<?>> implements IComponentProvider<A> 
     }
 
     @Override
-    public Identifier getUid() {
+    public ResourceLocation getUid() {
         return AskWhyJadePlugin.UID;
     }
 

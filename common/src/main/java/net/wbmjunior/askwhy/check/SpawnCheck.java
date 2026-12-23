@@ -10,12 +10,12 @@ import net.minecraft.util.valueproviders.UniformInt;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
-import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.Vec3;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.compat.Mc;
@@ -43,7 +43,7 @@ public final class SpawnCheck implements Check {
     @Override
     public @Nullable Answer explain(ServerPlayer player, Target target) {
         if (!target.isBlock()) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos looked = target.pos();
         BlockState lookedState = level.getBlockState(looked);
         if (lookedState.isAir()) return null;
@@ -56,15 +56,17 @@ public final class SpawnCheck implements Check {
         return explainSpot(level, player, spot, floor);
     }
 
-    static Answer explainSpot(ServerLevel level, ServerPlayer player, BlockPos spot, BlockPos floor) {
+    public static Answer explainSpot(ServerLevel level, ServerPlayer player, BlockPos spot, BlockPos floor) {
         BlockState floorState = level.getBlockState(floor);
         Answer.Builder a = new Answer.Builder(T.t("spawn.title", "Monster spawning on %s", floorState.getBlock().getName()));
 
         if (level.getDifficulty() == Difficulty.PEACEFUL) {
             a.blocker("spawn.peaceful", T.t("spawn.peaceful", "The game is on Peaceful, so no monsters spawn anywhere"));
         }
-        if (!level.isSpawningMonsters()) {
+        if (!Mc.spawnRuleOn(level)) {
             a.blocker("spawn.rule_off", T.t("spawn.rule_off", "Monster spawning is turned off by a game rule"));
+        } else if (!Mc.serverSpawnsMonsters(level)) {
+            a.blocker("spawn.rule_off", T.t("spawn.server_off", "Monster spawning is turned off in this server's settings (spawn-monsters)"));
         }
         if (Mc.noMonsterSpawns(level, spot)) {
             a.blocker("spawn.biome", T.t("spawn.biome", "This biome has no monster spawns"));
@@ -99,14 +101,16 @@ public final class SpawnCheck implements Check {
         if (player.position().distanceTo(center) <= NO_SPAWN_RADIUS) {
             a.info("spawn.near_you", T.t("spawn.near_you", "You're within 24 blocks. Monsters never spawn that close to a player, so this spot only works while you're farther away"));
         }
-        LevelData.RespawnData respawn = level.getRespawnData();
-        if (respawn.globalPos().dimension() == level.dimension() && respawn.globalPos().pos().closerToCenterThan(center, NO_SPAWN_RADIUS)) {
-            a.blocker("spawn.near_spawn", T.t("spawn.near_spawn", "This is within 24 blocks of the world spawn point, where monsters never spawn naturally"));
+        // On 1.21.1 the game checks the world spawn point's coordinates in every dimension, not only its own.
+        if (level.getSharedSpawnPos().closerToCenterThan(center, NO_SPAWN_RADIUS)) {
+            a.blocker("spawn.near_spawn", level.dimension() == Level.OVERWORLD
+                    ? T.t("spawn.near_spawn", "This is within 24 blocks of the world spawn point, where monsters never spawn naturally")
+                    : T.t("spawn.near_spawn_other", "This is within 24 blocks of the world spawn point's coordinates. Monsters never spawn naturally there, in any dimension"));
         }
 
         if (ServerConfig.showSlimeChunks) {
-            ChunkPos chunk = ChunkPos.containing(spot);
-            boolean slimeChunk = WorldgenRandom.seedSlimeChunk(chunk.x(), chunk.z(), level.getSeed(), 987234911L).nextInt(10) == 0;
+            ChunkPos chunk = new ChunkPos(spot);
+            boolean slimeChunk = WorldgenRandom.seedSlimeChunk(chunk.x, chunk.z, level.getSeed(), 987234911L).nextInt(10) == 0;
             if (slimeChunk && spot.getY() < 40) {
                 a.info("spawn.slime_chunk", T.t("spawn.slime_chunk", "This is a slime chunk: below height 40, slimes can spawn here in any light"));
             }
@@ -140,7 +144,7 @@ public final class SpawnCheck implements Check {
             int atNight = Math.max(blockLight, sky - NIGHT_DARKEN);
             a.blocker("spawn.too_bright", chanceAtMost(test, atNight) > 0
                     ? T.t("spawn.too_bright_day", "Too bright right now: light %s from the sky. It gets dark enough here at night", now)
-                    : T.t("spawn.too_bright", "Too bright: light %s here, monsters need %s or less", now, test.maxInclusive()));
+                    : T.t("spawn.too_bright", "Too bright: light %s here, monsters need %s or less", now, test.getMaxValue()));
             return;
         }
         double chance = skyPass * testPass;
@@ -166,8 +170,8 @@ public final class SpawnCheck implements Check {
 
     /** Chance that {@code value <= provider.sample(random)}. Exact for uniform and constant values, sampled otherwise. */
     static double chanceAtMost(IntProvider provider, int value) {
-        int min = provider.minInclusive();
-        int max = provider.maxInclusive();
+        int min = provider.getMinValue();
+        int max = provider.getMaxValue();
         if (value <= min) return 1.0;
         if (value > max) return 0.0;
         if (provider instanceof UniformInt) return (max - value + 1.0) / (max - min + 1.0);

@@ -6,7 +6,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
-/** Client-only names that moved between 26.x versions. See {@link Mc}. */
+/** Client-only names that differ from 26.x. See {@link Mc}. */
 public final class McClient {
     private McClient() {}
 
@@ -17,11 +17,11 @@ public final class McClient {
 
     /** Opens a screen, or closes the open one with null. */
     public static void setScreen(Minecraft mc, @Nullable Screen screen) {
-        mc.gui.setScreen(screen);
+        mc.setScreen(screen);
     }
 
     /** Saves a screenshot to the screenshots folder, as F2 does. */
     public static void screenshot(Minecraft mc) {
-        Screenshot.grab(mc, false);
+        Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(), message -> {});
     }
 }

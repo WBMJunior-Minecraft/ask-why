@@ -2,7 +2,7 @@ package net.wbmjunior.askwhy.compat.jade;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.wbmjunior.askwhy.AskWhy;
@@ -45,7 +45,7 @@ abstract class SummaryData<T extends Accessor<?>> implements StreamServerDataPro
     public @Nullable Summary streamData(T accessor) {
         if (!(accessor.getPlayer() instanceof ServerPlayer player)) return null;
         Target target = target(accessor);
-        int now = player.level().getServer().getTickCount();
+        int now = player.serverLevel().getServer().getTickCount();
         synchronized (CACHE) {
             Cached last = CACHE.get(player);
             if (last != null && Objects.equals(last.target(), target) && now - last.tick() >= 0 && now - last.tick() < REUSE_TICKS) {
@@ -65,7 +65,7 @@ abstract class SummaryData<T extends Accessor<?>> implements StreamServerDataPro
     }
 
     @Override
-    public Identifier getUid() {
+    public ResourceLocation getUid() {
         return AskWhyJadePlugin.UID;
     }
 }

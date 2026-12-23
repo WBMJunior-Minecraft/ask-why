@@ -43,7 +43,7 @@ public final class RedstoneCheck implements Check {
     @Override
     public @Nullable Answer explain(ServerPlayer player, Target target) {
         if (!target.isBlock()) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
         if (Mc.isRedstoneWire(state)) return dust(level, pos, state);

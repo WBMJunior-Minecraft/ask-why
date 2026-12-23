@@ -30,7 +30,19 @@ Ask Why never changes how the game works, and it never tells you things you coul
 
 ## Versions
 
-Minecraft 26.1 to 26.4, 26.4.1 included (one jar per version), on Fabric (with Fabric API) and NeoForge.
+This branch builds Ask Why for Minecraft **1.21.1**, on Fabric (with Fabric API) and NeoForge 21.1.60 or later. The `main` branch builds 26.1 to 26.4, with the same features and the same settings files.
+
+Every answer follows the 1.21.1 game, which has a few rules of its own:
+
+- **Monster spawning:** the 24 blocks around the world spawn point stay free of monsters in every dimension, not only in the Overworld, and a server can also switch monsters off in `server.properties`.
+- **Beds:** the dimension decides whether beds work. There are no straw beds yet.
+- **Melons, pumpkins and sugar cane:** the ground they accept is fixed in the game's code instead of a data pack tag.
+
+## Building and testing
+
+Java 21 is needed. `./gradlew build` makes both jars, in `fabric/build/libs` and `neoforge/build/libs`.
+
+`ASKWHY_SELFTEST=1 ./gradlew :fabric:runServer` (or `:neoforge:runServer`) builds test scenes on a real server and checks the answers, then builds about 2,000 random scenes and compares each answer with what the game itself does there. GitHub runs it on every push, on both loaders, with and without Jade, and also joins a server with a real client (`scripts/client-join-test.sh fabric` or `neoforge`).
 
 ## Authors
 

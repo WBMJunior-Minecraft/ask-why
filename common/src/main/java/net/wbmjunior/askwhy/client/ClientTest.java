@@ -31,18 +31,20 @@ public final class ClientTest {
             // Optional scene for screenshots, run as the (op) test player: commands split by ";".
             for (String command : setup.split(";")) mc.player.connection.sendCommand(command.strip());
         }
+        // Look down a few ticks before asking, so the server already knows.
+        if (inWorld == 92 && setup == null) mc.player.setXRot(90);
         if (inWorld == 96 && setup != null) {
             // What the player sees before asking (with Jade installed, its tooltip and Ask Why's short line).
             McClient.screenshot(mc);
         }
         if (inWorld == 100) {
-            if (setup == null) mc.player.setXRot(90);
             before = AskWhyClient.current();
             KeyMapping.click(McClient.keyboardKey(AskWhyClient.DEFAULT_KEY));
         } else if (inWorld == 160) {
             Answer got = AskWhyClient.current();
             String problem = null;
             if (got == null || got == before) problem = "no answer arrived";
+            else if (got.title().getString().equals("Ask Why")) problem = "the answer is about nothing";
             else if (!AskWhyClient.rendered()) problem = "panel never drew";
             if (problem == null && !got.entities().isEmpty() && !mc.shouldEntityAppearGlowing(mc.level.getEntity(got.entities().get(0)))) {
                 problem = "glow hook not applied";
@@ -64,11 +66,10 @@ public final class ClientTest {
             McClient.screenshot(mc);
         } else if (inWorld == 225) {
             McClient.setScreen(mc, null);
+            mc.player.setXRot(setup == null ? 90 : 30);
         } else if (inWorld == 240) {
             // The second-press rule with "close when looking away" off: ask again about the same thing...
             ClientConfig.closeWhenLookingAway = false;
-            if (setup == null) mc.player.setXRot(90);
-            else mc.player.setXRot(30);
             KeyMapping.click(McClient.keyboardKey(AskWhyClient.DEFAULT_KEY));
         } else if (inWorld == 290) {
             before = AskWhyClient.current();

@@ -5,25 +5,24 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
-import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.SugarCaneBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
-import net.wbmjunior.askwhy.mixin.StemBlockAccessor;
+import net.wbmjunior.askwhy.compat.Mc;
 import org.jspecify.annotations.Nullable;
 
 /** Why a crop or plant isn't growing. Each rule names the vanilla method it mirrors. */
@@ -43,7 +42,7 @@ public final class PlantCheck implements Check {
     @Override
     public @Nullable Answer explain(ServerPlayer player, Target target) {
         if (!target.isBlock()) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
         Block block = state.getBlock();
@@ -53,7 +52,7 @@ public final class PlantCheck implements Check {
             return null;
         }
         Answer.Builder a = new Answer.Builder(block.getName());
-        int tickSpeed = level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+        int tickSpeed = Mc.randomTickSpeed(level);
 
         if (block instanceof AttachedStemBlock) {
             a.fine("plant.attached", T.t("plant.attached", "This stem already grew its fruit. It starts again once the fruit is harvested"));
@@ -77,14 +76,14 @@ public final class PlantCheck implements Check {
             cropLight(level, pos, a, true);
             farmlandUnder(level, pos, a);
             growthChance(level, pos, block, a, tickSpeed, crop.getMaxAge() - crop.getAge(state));
-        } else if (block instanceof StemBlock stem) {
+        } else if (block instanceof StemBlock) {
             cropLight(level, pos, a, false);
             farmlandUnder(level, pos, a);
             int age = state.getValue(StemBlock.AGE);
             if (age < StemBlock.MAX_AGE) {
                 growthChance(level, pos, block, a, tickSpeed, StemBlock.MAX_AGE - age);
             } else {
-                fruitSpots(level, pos, ((StemBlockAccessor) stem).askwhy$fruitSupportBlocks(), a);
+                fruitSpots(level, pos, a);
             }
         } else if (block instanceof SaplingBlock) {
             // SaplingBlock.randomTick: getMaxLocalRawBrightness(pos.above()) >= 9, then a 1 in 7 roll.
@@ -147,8 +146,8 @@ public final class PlantCheck implements Check {
 
     private static void farmlandUnder(ServerLevel level, BlockPos pos, Answer.Builder a) {
         BlockState below = level.getBlockState(pos.below());
-        if (below.getBlock() instanceof FarmlandBlock) {
-            if (below.getValue(FarmlandBlock.MOISTURE) > 0) {
+        if (below.getBlock() instanceof FarmBlock) {
+            if (below.getValue(FarmBlock.MOISTURE) > 0) {
                 a.fine("plant.wet", T.t("plant.wet", "The farmland under it is wet"));
             } else {
                 Block crop = level.getBlockState(pos).getBlock();
@@ -175,9 +174,9 @@ public final class PlantCheck implements Check {
             for (int zz = -1; zz <= 1; zz++) {
                 float blockSpeed = 0.0F;
                 BlockState blockState = level.getBlockState(below.offset(xx, 0, zz));
-                if (blockState.is(BlockTags.GROWS_CROPS)) {
+                if (blockState.is(Blocks.FARMLAND)) {
                     blockSpeed = 1.0F;
-                    if (blockState.getValueOrElse(FarmlandBlock.MOISTURE, 0) > 0 || (allWet && blockState.getBlock() instanceof FarmlandBlock)) blockSpeed = 3.0F;
+                    if (allWet || blockState.getValue(FarmBlock.MOISTURE) > 0) blockSpeed = 3.0F;
                 }
                 if (xx != 0 || zz != 0) blockSpeed /= 4.0F;
                 speed += blockSpeed;
@@ -249,11 +248,11 @@ public final class PlantCheck implements Check {
     }
 
     /** StemBlock.randomTick at full age: a random side must be air with a fruit-supporting block under it. */
-    private static void fruitSpots(ServerLevel level, BlockPos pos, net.minecraft.tags.TagKey<Block> support, Answer.Builder a) {
+    private static void fruitSpots(ServerLevel level, BlockPos pos, Answer.Builder a) {
         int free = 0;
         for (Direction d : Direction.Plane.HORIZONTAL) {
             BlockPos side = pos.relative(d);
-            if (level.getBlockState(side).isAir() && level.getBlockState(side.below()).is(support)) {
+            if (level.getBlockState(side).isAir() && Mc.holdsFruit(level.getBlockState(side.below()))) {
                 free++;
                 a.point(side);
             }
@@ -289,8 +288,8 @@ public final class PlantCheck implements Check {
             BlockPos under = bottom.below();
             boolean water = false;
             for (Direction d : Direction.Plane.HORIZONTAL) {
-                if (level.getFluidState(under.relative(d)).is(FluidTags.SUPPORTS_SUGAR_CANE_ADJACENTLY)
-                        || level.getBlockState(under.relative(d)).is(BlockTags.SUPPORTS_SUGAR_CANE_ADJACENTLY)) water = true;
+                if (level.getFluidState(under.relative(d)).is(FluidTags.WATER)
+                        || level.getBlockState(under.relative(d)).is(Blocks.FROSTED_ICE)) water = true;
             }
             a.info("plant.cane_water", water
                     ? T.t("plant.cane_water", "Water next to its base keeps it alive")
@@ -300,7 +299,7 @@ public final class PlantCheck implements Check {
             a.info("plant.cactus", T.t("plant.cactus", "Cactus ignores light. Any solid block beside it breaks it"));
         }
         // Both grow one block after 16 random ticks on the top block.
-        int tickSpeed = level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+        int tickSpeed = Mc.randomTickSpeed(level);
         if (tickSpeed > 0) {
             double perBlock = SECTION / tickSpeed * 16;
             a.info("plant.time", T.t("plant.cane_time", "On average it grows a block about every %s", T.duration(Math.round(perBlock))));

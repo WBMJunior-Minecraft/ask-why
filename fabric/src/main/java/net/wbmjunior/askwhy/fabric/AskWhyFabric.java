@@ -17,8 +17,8 @@ import net.wbmjunior.askwhy.network.Network;
 public final class AskWhyFabric implements ModInitializer {
     @Override
     public void onInitialize() {
-        PayloadTypeRegistry.serverboundPlay().register(AskPayload.TYPE, AskPayload.STREAM_CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(AnswerPayload.TYPE, AnswerPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playC2S().register(AskPayload.TYPE, AskPayload.STREAM_CODEC);
+        PayloadTypeRegistry.playS2C().register(AnswerPayload.TYPE, AnswerPayload.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(AskPayload.TYPE, (payload, context) -> AskWhy.ask(context.player(), false));
         Network.Holder.instance = new Network() {
             @Override

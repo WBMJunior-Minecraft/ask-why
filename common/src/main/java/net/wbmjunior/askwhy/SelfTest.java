@@ -13,7 +13,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.animal.Animal;
@@ -69,7 +69,7 @@ final class SelfTest {
         try {
             level = server.overworld();
             server.setDifficulty(Difficulty.NORMAL, true);
-            BlockPos spawn = level.getRespawnData().pos();
+            BlockPos spawn = level.getSharedSpawnPos();
             o = new BlockPos(spawn.getX(), 200, spawn.getZ());
             // Keep the scene's chunks loaded from the start: mobs aren't saved away when the fake
             // player's chunks load slowly (a fresh world on NeoForge did this in CI), and an earlier
@@ -80,7 +80,7 @@ final class SelfTest {
             DiffTest.preload(level, diffArea());
             player = join(server);
             player.setGameMode(GameType.SURVIVAL);
-            player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+            player.moveTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
             ticks = 0;
         } catch (Throwable t) {
             AskWhy.LOG.error("Self-test error", t);
@@ -120,7 +120,7 @@ final class SelfTest {
                 failures.add("asking: " + t);
             }
             // Then compare answers with the game's own behaviour over many random scenes.
-            player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+            player.moveTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
             DiffTest.start(level, player, diffArea(), failures);
             comparing = true;
         }
@@ -136,7 +136,7 @@ final class SelfTest {
     private static boolean chunksLoaded() {
         for (int cx = (o.getX() - 16) >> 4; cx <= (o.getX() + 16) >> 4; cx++)
             for (int cz = (o.getZ() - 16) >> 4; cz <= (o.getZ() + 16) >> 4; cz++)
-                if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.pack(cx, cz))) return false;
+                if (!level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(cx, cz))) return false;
         return true;
     }
 
@@ -215,7 +215,6 @@ final class SelfTest {
     private static BlockPos dispenser() { return o.offset(2, 1, 10); }
     private static BlockPos slimePiston() { return o.offset(6, 1, 10); }
     private static BlockPos plainDoor() { return o.offset(10, 1, 10); }
-    private static BlockPos strawFoot() { return o.offset(-10, 1, -11); }
     private static BlockPos openWheat() { return o.offset(8, 1, 6); }
     private static BlockPos openBeetroot() { return o.offset(11, 1, 6); }
     private static final List<Entity> bugMobs = new ArrayList<>();
@@ -253,13 +252,6 @@ final class SelfTest {
         set(plainDoor(), door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER));
         set(plainDoor().above(), door.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
 
-        // A straw bed (26.3 and later), which breaks when you get up.
-        BlockState straw = Mc.strawBed();
-        if (straw != null) {
-            straw = straw.setValue(HorizontalDirectionalBlock.FACING, Direction.EAST);
-            set(strawFoot(), straw.setValue(BlockStateProperties.BED_PART, BedPart.FOOT));
-            set(strawFoot().east(), straw.setValue(BlockStateProperties.BED_PART, BedPart.HEAD));
-        }
 
         // Wheat and beetroot side by side in the open on wet farmland, to compare their growth times.
         for (BlockPos crop : new BlockPos[] {openWheat(), openBeetroot()}) {
@@ -273,10 +265,12 @@ final class SelfTest {
         bugMobs.add(spawn(Mc.entityType("donkey"), o.offset(11, 1, -10), false));
         // A farmer whose trades haven't been rolled yet.
         Entity farmer = spawn(Mc.entityType("villager"), o.offset(9, 1, 0), false);
-        net.minecraft.world.entity.npc.villager.Villager v = (net.minecraft.world.entity.npc.villager.Villager) farmer;
-        v.setVillagerData(v.getVillagerData().withProfession(level.registryAccess(),
-                net.minecraft.world.entity.npc.villager.VillagerProfession.FARMER));
+        net.minecraft.world.entity.npc.Villager v = (net.minecraft.world.entity.npc.Villager) farmer;
+        v.setVillagerData(v.getVillagerData().setProfession(
+                net.minecraft.world.entity.npc.VillagerProfession.FARMER));
         bugMobs.add(farmer);
+        bugMobs.add(spawn(Mc.entityType("llama"), o.offset(-3, 1, 8), false));
+        bugMobs.add(spawn(Mc.entityType("trader_llama"), o.offset(-3, 1, 10), false));
         spawned.addAll(bugMobs);
     }
 
@@ -305,8 +299,6 @@ final class SelfTest {
             failures.add("quick look: plain door shows a problem " + codes(quietDoor));
         }
 
-        // Straw beds break when you get up.
-        if (Mc.strawBed() != null) expect("straw bed", Target.block(strawFoot(), Direction.UP), "bed.breaks_on_leave");
 
         // Beetroot skips a third of its random ticks, so it grows 2/3 as fast as wheat on the same soil.
         double wheatChance = net.wbmjunior.askwhy.check.PlantCheck.chancePerTick(level, openWheat());
@@ -324,8 +316,8 @@ final class SelfTest {
         if (farmText == null || farmText.contains("3 times")) failures.add("dry farmland: " + farmText);
 
         // A horse can breed with a donkey.
-        net.minecraft.world.entity.animal.equine.AbstractHorse horse = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(0);
-        net.minecraft.world.entity.animal.equine.AbstractHorse donkey = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(1);
+        net.minecraft.world.entity.animal.horse.AbstractHorse horse = (net.minecraft.world.entity.animal.horse.AbstractHorse) bugMobs.get(0);
+        net.minecraft.world.entity.animal.horse.AbstractHorse donkey = (net.minecraft.world.entity.animal.horse.AbstractHorse) bugMobs.get(1);
         horse.setTamed(true);
         donkey.setTamed(true);
         horse.setInLove(null);
@@ -333,6 +325,28 @@ final class SelfTest {
         Answer mule = expect("horse beside a donkey", Target.of(horse));
         if (mule.has("animal.no_partner_none") || mule.has("animal.no_partner")) failures.add("horse beside a donkey: " + codes(mule));
 
+        // Llamas and trader llamas breed with each other: a llama looks for any kind of llama.
+        net.minecraft.world.entity.animal.horse.AbstractHorse llama = (net.minecraft.world.entity.animal.horse.AbstractHorse) bugMobs.get(3);
+        net.minecraft.world.entity.animal.horse.AbstractHorse trader = (net.minecraft.world.entity.animal.horse.AbstractHorse) bugMobs.get(4);
+        for (var l : List.of(llama, trader)) {
+            l.setTamed(true);
+            l.setInLove(null);
+        }
+        if (!llama.canMate(trader)) failures.add("the game doesn't let a llama mate with a trader llama");
+        expect("llama beside a trader llama", Target.of(llama), "animal.partner");
+        // Monsters don't spawn near the world spawn point's coordinates in the Nether either.
+        ServerLevel nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        BlockPos netherSpot = level.getSharedSpawnPos().atY(60);
+        if (!net.wbmjunior.askwhy.check.SpawnCheck.explainSpot(nether, player, netherSpot, netherSpot.below()).has("spawn.near_spawn")) {
+            failures.add("Nether spot at the world spawn's coordinates: no warning");
+        }
+        if (net.wbmjunior.askwhy.check.SpawnCheck.explainSpot(nether, player, netherSpot.offset(60, 0, 0), netherSpot.offset(60, -1, 0)).has("spawn.near_spawn")) {
+            failures.add("Nether spot 60 blocks from the world spawn's coordinates: warned");
+        }
+        // The game rule and the server setting that switch monsters off.
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
+        expect("monster rule off", Target.block(darkSpot().below(), Direction.UP), "spawn.rule_off");
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING).set(true, level.getServer());
         // Asking about a villager doesn't roll its trades.
         Entity farmer = bugMobs.get(2);
         AskWhy.explain(player, Target.of(farmer));
@@ -343,17 +357,17 @@ final class SelfTest {
         // Phantoms: no warning when the game rule keeps them away.
         net.minecraft.stats.Stat<?> sinceRest = net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.TIME_SINCE_REST);
         player.getStats().setValue(player, sinceRest, 80000);
-        level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_PHANTOMS, false, level.getServer());
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOINSOMNIA).set(false, level.getServer());
         Answer noPhantoms = AskWhy.explain(player, Target.block(bedFoot(), Direction.UP));
-        if (noPhantoms.has("bed.phantoms")) failures.add("phantom warning with spawn_phantoms off");
-        level.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.SPAWN_PHANTOMS, true, level.getServer());
+        if (noPhantoms.has("bed.phantoms")) failures.add("phantom warning with doInsomnia off");
+        level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOINSOMNIA).set(true, level.getServer());
         player.getStats().setValue(player, sinceRest, 0);
 
         // Spawn point: too far from the bed, using it doesn't set your spawn.
-        player.snapTo(o.getX() - 8.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+        player.moveTo(o.getX() - 8.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
         Answer far = AskWhy.explain(player, Target.block(bedFoot(), Direction.UP));
         if (!far.has("bed.too_far") || far.has("bed.spawn")) failures.add("bed from too far: " + codes(far));
-        player.snapTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
+        player.moveTo(o.getX() + 0.5, o.getY() + 1, o.getZ() + 0.5, 0, 0);
 
         // Restocks: after two, a villager can restock again half a day after the last one, not only "tomorrow".
         Answer.Builder twice = new Answer.Builder(net.minecraft.network.chat.Component.literal("restock"));
@@ -419,7 +433,7 @@ final class SelfTest {
         expect("villager", Target.of(spawned.get(4)), "villager.hungry");
 
         // The ray-cast: stand over the bed and look straight down.
-        player.snapTo(bedFoot().getX() + 0.5, bedFoot().getY() + 2, bedFoot().getZ() + 0.5, 0, 90);
+        player.moveTo(bedFoot().getX() + 0.5, bedFoot().getY() + 2, bedFoot().getZ() + 0.5, 0, 90);
         Target looked = Target.find(player, 24);
         if (!bedFoot().equals(looked.pos())) failures.add("ray-cast found " + looked);
 
@@ -494,9 +508,9 @@ final class SelfTest {
     }
 
     private static Entity spawn(EntityType<?> type, BlockPos pos, boolean baby) {
-        Entity e = type.create(level, EntitySpawnReason.COMMAND);
+        Entity e = type.create(level);
         if (e == null) throw new IllegalStateException("could not create " + type);
-        e.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        e.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         if (e instanceof net.minecraft.world.entity.Mob mob) {
             mob.setNoAi(true);
             mob.setPersistenceRequired();

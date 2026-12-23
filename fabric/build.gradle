@@ -1,9 +1,7 @@
 plugins {
     id 'multiloader-loader'
-    id 'net.fabricmc.fabric-loom'
+    id 'net.fabricmc.fabric-loom-remap'
 }
-// Code that differs between 26.x versions lives in src/compat, once per side of the change.
-sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
 repositories {
     // Mod Menu and Jade, only to compile against their small APIs. Neither is bundled or required.
     exclusiveContent {
@@ -12,13 +10,15 @@ repositories {
     }
 }
 dependencies {
-    compileOnly("maven.modrinth:modmenu:${modmenu_version}")
-    compileOnly("maven.modrinth:jade:${jade_fabric_version}+fabric")
+    compileOnly("org.jspecify:jspecify:${jspecify_version}")
+    modCompileOnly("maven.modrinth:modmenu:${modmenu_version}")
+    modCompileOnly("maven.modrinth:jade:${jade_fabric_version}+fabric")
     // ./gradlew :fabric:runClient -PwithJade puts Jade in the test game.
-    if (project.hasProperty('withJade')) runtimeOnly("maven.modrinth:jade:${jade_fabric_version}+fabric")
+    if (project.hasProperty('withJade')) modRuntimeOnly("maven.modrinth:jade:${jade_fabric_version}+fabric")
     minecraft("com.mojang:minecraft:${minecraft_version}")
-    implementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
-    implementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
+    mappings(loom.officialMojangMappings())
+    modImplementation("net.fabricmc:fabric-loader:${fabric_loader_version}")
+    modImplementation("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
 }
 
 loom {
@@ -40,6 +40,39 @@ loom {
             runDir('runs/server')
         }
     }
+}
+
+// The jar that ships, in the game as players have it. It is renamed to the game's own class names on the
+// way, which a run from source never tests. scripts/client-join-test.sh runs a server and a client this way.
+configurations { shippedMods { transitive = false } }
+dependencies {
+    shippedMods("net.fabricmc.fabric-api:fabric-api:${fabric_version}")
+    if (project.hasProperty('withJade')) shippedMods("maven.modrinth:jade:${jade_fabric_version}+fabric")
+}
+// A normal Fabric server: the loader and its libraries start the game's own server jar, which Loom already has.
+configurations { shippedServer }
+dependencies {
+    shippedServer "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
+    shippedServer "net.fabricmc:intermediary:${project.minecraft_version}"
+}
+tasks.register('runShippedServer', JavaExec) {
+    def mods = files(tasks.named('remapJar'), configurations.shippedMods)
+    dependsOn mods
+    classpath = configurations.shippedServer + configurations.loaderLibraries
+    mainClass = 'net.fabricmc.loader.impl.launch.knot.KnotServer'
+    systemProperty 'fabric.gameJarPath', new File(gradle.gradleUserHomeDir, "caches/fabric-loom/${project.minecraft_version}/minecraft-server.jar").path
+    systemProperty 'fabric.addMods', mods.files.join(File.pathSeparator)
+    args 'nogui'
+    workingDir = file('runs/shipped-server')
+    doFirst { workingDir.mkdirs() }
+}
+tasks.register('runShippedClient', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    mods.from(tasks.named('remapJar'), configurations.shippedMods)
+    programArgs.addAll('--username', 'Tester', '--quickPlayMultiplayer', "localhost:${findProperty('testPort') ?: '25565'}".toString())
+    runDir = file('runs/shipped-client')
+    // The script brings its own display.
+    useXVFB = false
+    outputs.upToDateWhen { false }
 }
 
 // Implement mcgradleconventions loader attribute

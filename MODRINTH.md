@@ -36,7 +36,7 @@ Ask Why never changes game rules and never shows what you couldn't find out your
 
 ## Requirements
 
-Minecraft 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1. Fabric (with Fabric API) or NeoForge. Jade and Mod Menu are optional.
+Minecraft 1.21.1, 26.1, 26.1.1, 26.1.2, 26.2, 26.3, 26.4 and 26.4.1. Fabric (with Fabric API) or NeoForge. Jade and Mod Menu are optional.
 
 ---
 

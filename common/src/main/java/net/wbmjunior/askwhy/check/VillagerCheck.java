@@ -1,15 +1,14 @@
 package net.wbmjunior.askwhy.check;
 
 import net.minecraft.core.GlobalPos;
-import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.PoiTypeTags;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.wbmjunior.askwhy.compat.Mc;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 import net.wbmjunior.askwhy.answer.Answer;
@@ -40,10 +39,10 @@ public final class VillagerCheck implements Check {
     @Override
     public @Nullable Answer explain(ServerPlayer player, Target target) {
         if (!(target.entity() instanceof Villager villager)) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         VillagerAccessor data = (VillagerAccessor) villager;
         Answer.Builder a = new Answer.Builder(villager.getDisplayName());
-        Holder<VillagerProfession> profession = villager.getVillagerData().profession();
+        VillagerProfession profession = villager.getVillagerData().getProfession();
         int age = villager.getAge();
 
         if (age < 0) {
@@ -51,9 +50,9 @@ public final class VillagerCheck implements Check {
         }
 
         // Job and trades
-        if (profession.is(VillagerProfession.NITWIT)) {
+        if (profession == VillagerProfession.NITWIT) {
             a.info("villager.nitwit", T.t("villager.nitwit", "It's a nitwit (green coat). Nitwits never take a job or trade, but they can still breed"));
-        } else if (profession.is(VillagerProfession.NONE)) {
+        } else if (profession == VillagerProfession.NONE) {
             if (age >= 0) {
                 long free = level.getPoiManager().getCountInRange(p -> p.is(PoiTypeTags.ACQUIRABLE_JOB_SITE),
                         villager.blockPosition(), VILLAGE_RANGE, PoiManager.Occupancy.HAS_SPACE);

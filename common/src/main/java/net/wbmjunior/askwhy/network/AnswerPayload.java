@@ -6,7 +6,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.answer.Answer;
@@ -17,7 +17,7 @@ import java.util.List;
 
 /** Server to client: the answer to show in the panel. */
 public record AnswerPayload(Answer answer) implements CustomPacketPayload {
-    public static final Type<AnswerPayload> TYPE = new Type<>(Identifier.fromNamespaceAndPath(AskWhy.MOD_ID, "answer"));
+    public static final Type<AnswerPayload> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(AskWhy.MOD_ID, "answer"));
     private static final int MAX = 64;
 
     public static final StreamCodec<RegistryFriendlyByteBuf, AnswerPayload> STREAM_CODEC =

@@ -1,6 +1,6 @@
 package net.wbmjunior.askwhy.compat.jade;
 
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
 import net.wbmjunior.askwhy.AskWhy;
@@ -19,7 +19,7 @@ import snownee.jade.api.WailaPlugin;
  */
 @WailaPlugin
 public class AskWhyJadePlugin implements IWailaPlugin {
-    public static final Identifier UID = Identifier.fromNamespaceAndPath(AskWhy.MOD_ID, "summary");
+    public static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(AskWhy.MOD_ID, "summary");
 
     @Override
     public void register(IWailaCommonRegistration registration) {

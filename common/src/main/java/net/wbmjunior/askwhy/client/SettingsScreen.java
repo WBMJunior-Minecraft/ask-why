@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.options.OptionsSubScreen;
@@ -32,7 +33,7 @@ public final class SettingsScreen extends OptionsSubScreen {
     @Override
     protected void addOptions() {
         if (list == null) return;
-        list.addHeader(Component.translatable(P + "panel"));
+        header("panel");
         list.addSmall(
                 new OptionInstance<>(P + "position", tip("position"),
                         (caption, value) -> Component.translatable(P + "position." + value.name().toLowerCase(Locale.ROOT)),
@@ -49,7 +50,7 @@ public final class SettingsScreen extends OptionsSubScreen {
                         value -> ClientConfig.backgroundPercent = value * 5),
                 OptionInstance.createBoolean(P + "icon", tip("icon"), ClientConfig.showIcon, value -> ClientConfig.showIcon = value),
                 OptionInstance.createBoolean(P + "details", tip("details"), ClientConfig.showDetails, value -> ClientConfig.showDetails = value));
-        list.addHeader(Component.translatable(P + "timing"));
+        header("timing");
         list.addSmall(
                 new OptionInstance<>(P + "panel_seconds", tip("panel_seconds"),
                         (caption, value) -> Options.genericValueLabel(caption, Component.translatable(P + "seconds", value)),
@@ -61,6 +62,11 @@ public final class SettingsScreen extends OptionsSubScreen {
                         value -> ClientConfig.glowSeconds = value),
                 OptionInstance.createBoolean(P + "look_away", tip("look_away"), ClientConfig.closeWhenLookingAway,
                         value -> ClientConfig.closeWhenLookingAway = value));
+    }
+
+    /** A heading across both columns; the game's own list has none on 1.21.1. */
+    private void header(String key) {
+        list.addSmall(new StringWidget(310, 20, Component.translatable(P + key), font), null);
     }
 
     @Override

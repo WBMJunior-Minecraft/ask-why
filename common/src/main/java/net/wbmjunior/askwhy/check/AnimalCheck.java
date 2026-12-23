@@ -5,10 +5,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.Animal;
-import net.minecraft.world.entity.animal.camel.CamelHusk;
-import net.minecraft.world.entity.animal.equine.AbstractHorse;
-import net.minecraft.world.entity.animal.parrot.Parrot;
-import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.animal.Parrot;
+import net.minecraft.world.entity.animal.Wolf;
 import net.minecraft.world.item.ItemStack;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
@@ -32,9 +31,9 @@ public final class AnimalCheck implements Check {
         Answer.Builder a = new Answer.Builder(animal.getDisplayName());
 
         // These never breed: their canMate is always false, or nothing gets them ready (PolarBear.isFood is false).
-        if (animal instanceof Parrot || animal instanceof CamelHusk || animal instanceof net.minecraft.world.entity.animal.equine.SkeletonHorse
-                || animal instanceof net.minecraft.world.entity.animal.equine.ZombieHorse || animal instanceof net.minecraft.world.entity.animal.equine.Mule
-                || animal instanceof net.minecraft.world.entity.animal.polarbear.PolarBear) {
+        if (animal instanceof Parrot || animal instanceof net.minecraft.world.entity.animal.horse.SkeletonHorse
+                || animal instanceof net.minecraft.world.entity.animal.horse.ZombieHorse || animal instanceof net.minecraft.world.entity.animal.horse.Mule
+                || animal instanceof net.minecraft.world.entity.animal.PolarBear) {
             a.blocker("animal.never", T.t("animal.never", "This animal can't be bred at all"));
             return a.build();
         }
@@ -47,7 +46,7 @@ public final class AnimalCheck implements Check {
         }
 
         boolean tameOk = true;
-        if (animal instanceof TamableAnimal tamable && (animal instanceof Wolf || tamable instanceof net.minecraft.world.entity.animal.feline.Cat)) {
+        if (animal instanceof TamableAnimal tamable && (animal instanceof Wolf || tamable instanceof net.minecraft.world.entity.animal.Cat)) {
             if (!tamable.isTame()) {
                 a.blocker("animal.untamed", T.t("animal.untamed", "It has to be tamed before it can breed"));
                 tameOk = false;
@@ -72,13 +71,14 @@ public final class AnimalCheck implements Check {
         if (animal.isInLove()) {
             a.fine("animal.in_love", T.t("animal.in_love", "It's ready to breed for another %s", T.duration(animal.getInLoveTime())));
             // BreedGoal: horses and donkeys look for any AbstractHorse (they make mules), others for their own kind.
-            boolean crossBreeds = animal instanceof net.minecraft.world.entity.animal.equine.Horse
-                    || animal instanceof net.minecraft.world.entity.animal.equine.Donkey;
+            boolean crossBreeds = animal instanceof net.minecraft.world.entity.animal.horse.Horse
+                    || animal instanceof net.minecraft.world.entity.animal.horse.Donkey;
             List<? extends Animal> nearby = animal.level().getEntitiesOfClass(Animal.class,
                     animal.getBoundingBox().inflate(PARTNER_RANGE), other -> other != animal && other.isAlive()
-                            && (other.getClass() == animal.getClass() || (crossBreeds
-                                    && (other instanceof net.minecraft.world.entity.animal.equine.Horse
-                                        || other instanceof net.minecraft.world.entity.animal.equine.Donkey))));
+                            && (other.getClass() == animal.getClass() || (animal instanceof net.minecraft.world.entity.animal.horse.Llama
+                                    && other instanceof net.minecraft.world.entity.animal.horse.Llama) || (crossBreeds
+                                    && (other instanceof net.minecraft.world.entity.animal.horse.Horse
+                                        || other instanceof net.minecraft.world.entity.animal.horse.Donkey))));
             // It walks to one it can mate with; if only a mismatched one is ready, say that one can't.
             Animal partner = null;
             for (Animal other : nearby) {
@@ -132,7 +132,7 @@ public final class AnimalCheck implements Check {
     /** Wolves and cats that are tame and hurt eat to heal first. */
     static boolean healsFirst(Animal animal, ItemStack held) {
         return animal instanceof TamableAnimal tamable && tamable.isTame()
-                && (animal instanceof Wolf || animal instanceof net.minecraft.world.entity.animal.feline.Cat)
+                && (animal instanceof Wolf || animal instanceof net.minecraft.world.entity.animal.Cat)
                 && animal.isFood(held) && animal.getHealth() > 0 && animal.getHealth() < animal.getMaxHealth();
     }
 
@@ -141,7 +141,7 @@ public final class AnimalCheck implements Check {
      * golden carrots and golden apples do it (AbstractHorse.handleEating); llamas need hay bales (Llama.handleEating).
      */
     static boolean readiesWith(Animal animal, ItemStack held) {
-        if (animal instanceof net.minecraft.world.entity.animal.equine.Llama) return held.is(net.minecraft.world.item.Items.HAY_BLOCK);
+        if (animal instanceof net.minecraft.world.entity.animal.horse.Llama) return held.is(net.minecraft.world.item.Items.HAY_BLOCK);
         if (animal instanceof AbstractHorse && !(animal instanceof net.minecraft.world.entity.animal.camel.Camel)) {
             return held.is(net.minecraft.world.item.Items.GOLDEN_CARROT) || held.is(net.minecraft.world.item.Items.GOLDEN_APPLE)
                     || held.is(net.minecraft.world.item.Items.ENCHANTED_GOLDEN_APPLE);
@@ -150,7 +150,7 @@ public final class AnimalCheck implements Check {
     }
 
     private static net.minecraft.network.chat.Component breedFoodName(Animal animal) {
-        if (animal instanceof net.minecraft.world.entity.animal.equine.Llama) return T.t("animal.food_hay", "hay bales");
+        if (animal instanceof net.minecraft.world.entity.animal.horse.Llama) return T.t("animal.food_hay", "hay bales");
         return T.t("animal.food_golden", "golden carrots or golden apples");
     }
 

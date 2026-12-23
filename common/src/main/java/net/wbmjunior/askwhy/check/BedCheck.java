@@ -6,16 +6,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
-import net.minecraft.world.attribute.BedRule;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.wbmjunior.askwhy.answer.Answer;
@@ -26,7 +24,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 /**
- * Why the player can't sleep. Follows AbstractBedBlock.useWithoutItem and ServerPlayer.startSleepInBed
+ * Why the player can't sleep. Follows BedBlock.useWithoutItem and ServerPlayer.startSleepInBed
  * in the same order, but lists every reason instead of stopping at the first.
  */
 public final class BedCheck implements Check {
@@ -44,7 +42,7 @@ public final class BedCheck implements Check {
     @Override
     public @Nullable Answer explain(ServerPlayer player, Target target) {
         if (!target.isBlock()) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
         if (!Mc.isBed(state)) return null;
@@ -61,14 +59,14 @@ public final class BedCheck implements Check {
         }
         BlockPos head = part == BedPart.HEAD ? pos : pos.relative(facing);
         BlockState headState = level.getBlockState(head);
-        BedRule rule = Mc.bedRule(state, level, head);
+        Mc.BedRule rule = Mc.bedRule(state, level, head);
 
         if (Mc.bedExplodes(rule)) {
             a.blocker("bed.explodes", T.t("bed.explodes", "Beds explode in this dimension. Don't sleep here!"));
             return a.build();
         }
 
-        // AbstractBedBlock.useWithoutItem stops at a bed someone else is in, and ServerPlayer.startSleepInBed
+        // BedBlock.useWithoutItem stops at a bed someone else is in, and ServerPlayer.startSleepInBed
         // stops at the range and space checks, all before it sets the spawn point.
         boolean canUse = true;
         if (headState.getValue(BlockStateProperties.OCCUPIED)) {
@@ -112,12 +110,9 @@ public final class BedCheck implements Check {
             a.info("bed.no_spawn", T.t("bed.no_spawn", "This bed can't set your spawn point here"));
         }
 
-        if (Mc.bedBreaksOnLeave(rule)) {
-            a.info("bed.breaks_on_leave", T.t("bed.breaks_on_leave", "This bed breaks when you get up from it"));
-        }
 
         if (!rule.canSleep(level)) {
-            if (rule.canSleep() == BedRule.Rule.WHEN_DARK) {
+            if (rule.canEverSleep()) {
                 a.blocker("bed.daytime", T.t("bed.daytime", "You can only sleep at night or during a thunderstorm"));
             } else {
                 a.blocker("bed.never", T.t("bed.never", "You can't sleep in this dimension"));
@@ -131,7 +126,7 @@ public final class BedCheck implements Check {
         } else {
             AABB box = new AABB(headCenter.x - MONSTER_H, headCenter.y - MONSTER_V, headCenter.z - MONSTER_H,
                     headCenter.x + MONSTER_H, headCenter.y + MONSTER_V, headCenter.z + MONSTER_H);
-            List<Monster> monsters = level.getEntitiesOfClass(Monster.class, box, m -> m.isPreventingPlayerRest(level, player));
+            List<Monster> monsters = level.getEntitiesOfClass(Monster.class, box, m -> m.isPreventingPlayerRest(player));
             if (!monsters.isEmpty()) {
                 a.blocker("bed.monsters", monsters.size() == 1
                         ? T.t("bed.monster", "A monster is nearby: %s (it's glowing). Monsters within 8 blocks across and 5 up or down keep you awake, even behind walls",
@@ -148,7 +143,7 @@ public final class BedCheck implements Check {
         List<ServerPlayer> players = level.players();
         int active = (int) players.stream().filter(p -> !p.isSpectator()).count();
         if (active > 1) {
-            int percent = level.getGameRules().get(GameRules.PLAYERS_SLEEPING_PERCENTAGE);
+            int percent = Mc.sleepingPercentage(level);
             int needed = Math.max(1, Mth.ceil(active * percent / 100.0F));
             int sleeping = (int) players.stream().filter(p -> !p.isSpectator() && p.isSleeping()).count();
             a.info("bed.players", T.t("bed.players", "To skip the night, %s of the %s players here must sleep (%s are asleep now)",
@@ -156,10 +151,7 @@ public final class BedCheck implements Check {
         }
 
         int sinceRest = player.getStats().getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST));
-        // PhantomSpawner only runs while monsters spawn, with the spawn_phantoms rule on, and not on Peaceful.
-        boolean phantomsOn = level.isSpawningMonsters() && level.getGameRules().get(GameRules.SPAWN_PHANTOMS)
-                && level.getDifficulty() != net.minecraft.world.Difficulty.PEACEFUL;
-        if (sinceRest >= PHANTOM_TICKS && phantomsOn) {
+        if (sinceRest >= PHANTOM_TICKS && Mc.phantomsSpawn(level)) {
             a.info("bed.phantoms", T.t("bed.phantoms", "You haven't slept in %s days, so phantoms can come for you at night",
                     sinceRest / 24000));
         }

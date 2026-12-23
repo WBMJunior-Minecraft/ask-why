@@ -4,9 +4,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FormattedCharSequence;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.answer.Answer;
@@ -25,15 +25,16 @@ import java.util.Set;
 
 /** The client half: the key, the panel at the top of the screen, and the glow on entities the answer points at. */
 public final class AskWhyClient {
-    public static final Identifier HUD_ID = Identifier.fromNamespaceAndPath(AskWhy.MOD_ID, "panel");
-    public static final Identifier CATEGORY_ID = Identifier.fromNamespaceAndPath(AskWhy.MOD_ID, "main");
-    /** Y, which vanilla leaves free. The game's own constant, because 26.1 and 26.2 use GLFW key codes and 26.3 on uses SDL scancodes. */
+    public static final ResourceLocation HUD_ID = ResourceLocation.fromNamespaceAndPath(AskWhy.MOD_ID, "panel");
+    /** The heading in the Controls screen: the text key 26.x builds from the category id "askwhy:main". */
+    private static final String CATEGORY = "key.category.askwhy.main";
+    /** Y, which vanilla leaves free. */
     public static final int DEFAULT_KEY = InputConstants.KEY_Y;
-    /** Made by the loader once the key category is registered its way. */
+    /** Made when the loader asks for it. */
     public static @Nullable KeyMapping ask;
 
-    public static KeyMapping createKey(KeyMapping.Category category) {
-        ask = new KeyMapping("key.askwhy.ask", DEFAULT_KEY, category);
+    public static KeyMapping createKey() {
+        ask = new KeyMapping("key.askwhy.ask", DEFAULT_KEY, CATEGORY);
         return ask;
     }
 
@@ -193,7 +194,7 @@ public final class AskWhyClient {
         return answer != null && ticksLeft > 0;
     }
 
-    public static void render(GuiGraphicsExtractor g) {
+    public static void render(GuiGraphics g) {
         Answer shown = answer;
         if (shown == null || ticksLeft <= 0) return;
         int alpha = ticksLeft < FADE ? Math.max(8, ticksLeft * 255 / FADE) : 255;
@@ -222,7 +223,7 @@ public final class AskWhyClient {
      * Draws the answer panel: a picture and name on top with a coloured status under the name,
      * a thin rule, the reasons with their marks in a column of their own, then the hint for more.
      */
-    static void drawPanel(GuiGraphicsExtractor g, Answer shown, List<Line> lines, int alpha) {
+    static void drawPanel(GuiGraphics g, Answer shown, List<Line> lines, int alpha) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         float scale = Math.max(0.5f, Math.min(2f, ClientConfig.scalePercent / 100f));
@@ -273,8 +274,8 @@ public final class AskWhyClient {
         };
         int y = 4;
 
-        g.pose().pushMatrix();
-        g.pose().scale(scale, scale);
+        g.pose().pushPose();
+        g.pose().scale(scale, scale, 1f);
 
         // Background, rounded by leaving the corner pixels out.
         int bgAlpha = Math.round(ClientConfig.backgroundPercent * 2.55f * alpha / 255f);
@@ -292,12 +293,12 @@ public final class AskWhyClient {
         g.fill(x, y + 1, x + w, y + 2, (Math.min(alpha, 0x70) << 24) | accent);
 
         int cy = y + PAD + 1;
-        if (icon && alpha >= 128) g.item(shown.icon(), x + PAD, cy);
+        if (icon && alpha >= 128) g.renderItem(shown.icon(), x + PAD, cy);
         int titleY = icon ? (status == null ? cy + 4 : cy) : cy;
-        g.text(font, shown.title(), x + textX, titleY, (alpha << 24) | 0xFFFFFF, true);
+        g.drawString(font, shown.title(), x + textX, titleY, (alpha << 24) | 0xFFFFFF, true);
         if (status != null) {
             int statusY = icon ? cy + 9 : cy + font.lineHeight + 1;
-            g.text(font, status, x + textX, statusY, (alpha << 24) | accent, true);
+            g.drawString(font, status, x + textX, statusY, (alpha << 24) | accent, true);
         }
         cy += headerH + PAD - 1;
 
@@ -305,18 +306,18 @@ public final class AskWhyClient {
             g.fill(x + PAD, cy, x + w - PAD, cy + 1, (Math.min(alpha, 0x40) << 24) | 0xFFFFFF);
             cy += 3;
             for (Row row : rows) {
-                if (row.mark() != null) g.text(font, row.mark(), x + PAD, cy, alpha << 24 | 0xFFFFFF, true);
-                g.text(font, row.text(), x + PAD + markW, cy, (alpha << 24) | row.color(), true);
+                if (row.mark() != null) g.drawString(font, row.mark(), x + PAD, cy, alpha << 24 | 0xFFFFFF, true);
+                g.drawString(font, row.text(), x + PAD + markW, cy, (alpha << 24) | row.color(), true);
                 cy += lineH;
             }
         }
         if (!footer.isEmpty()) {
             cy += 2;
             for (FormattedCharSequence part : footer) {
-                g.text(font, part, x + PAD, cy, (alpha << 24) | 0x808080, false);
+                g.drawString(font, part, x + PAD, cy, (alpha << 24) | 0x808080, false);
                 cy += lineH;
             }
         }
-        g.pose().popMatrix();
+        g.pose().popPose();
     }
 }

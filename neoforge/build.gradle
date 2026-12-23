@@ -3,8 +3,6 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
-// Code that differs between 26.x versions lives in src/compat, once per side of the change.
-sourceSets.main.java.srcDir("src/compat/${(minecraft_version ==~ /26\.[0-3](\..*)?/) ? 'pre26_4' : 'mc26_4'}/java")
 repositories {
     // Jade (and Mod Menu on Fabric), only to compile against their small APIs. Neither is bundled or required.
     exclusiveContent {
@@ -14,6 +12,7 @@ repositories {
 }
 
 dependencies {
+    compileOnly("org.jspecify:jspecify:${jspecify_version}")
     compileOnly("maven.modrinth:jade:${jade_neoforge_version}+neoforge")
     // ./gradlew :neoforge:runClient -PwithJade puts Jade in the test game.
     if (project.hasProperty('withJade')) runtimeOnly("maven.modrinth:jade:${jade_neoforge_version}+neoforge")
@@ -37,6 +36,18 @@ neoForge {
             // For the cloud client test: -PclientArgs="--username Tester --quickPlayMultiplayer localhost:25565".
             if (project.hasProperty('clientArgs')) programArguments.addAll(project.property('clientArgs').toString().split(' '))
         }
+        // The jar that ships, from a mods folder. scripts/client-join-test.sh runs a server and a client this way.
+        shippedClient {
+            client()
+            gameDirectory = this.file('runs/shipped-client')
+            loadedMods = []
+            programArguments.addAll('--username', 'Tester', '--quickPlayMultiplayer', "localhost:${findProperty('testPort') ?: '25565'}".toString())
+        }
+        shippedServer {
+            server()
+            gameDirectory = this.file('runs/shipped-server')
+            loadedMods = []
+        }
         server {
             server()
             this.file('runs/server').createParentDirectories()
@@ -50,6 +61,18 @@ neoForge {
     }
 }
 
+
+configurations { shippedMods { transitive = false } }
+dependencies {
+    if (project.hasProperty('withJade')) shippedMods("maven.modrinth:jade:${jade_neoforge_version}+neoforge")
+}
+['client', 'server'].each { side ->
+    def copy = tasks.register("${side}ShippedMods", Sync) {
+        from(tasks.named('jar'), configurations.shippedMods)
+        into(this.file("runs/shipped-${side}/mods"))
+    }
+    tasks.named { it == "runShipped${side.capitalize()}".toString() }.configureEach { dependsOn(copy) }
+}
 
 // Implement mcgradleconventions loader attribute
 def loaderAttribute = Attribute.of('io.github.mcgradleconventions.loader', String)

@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.block.Block;
@@ -87,6 +87,7 @@ final class DiffTest {
         ANIMAL_AT.clear();
         BATCHES.add(new Batch("plants", DiffTest::buildPlant, DiffTest::checkPlant, "noon"));
         BATCHES.add(new Batch("plants at night", DiffTest::buildPlant, DiffTest::checkPlant, "midnight"));
+        BATCHES.add(new Batch("soil", DiffTest::buildSoil, DiffTest::checkSoil, "noon"));
         BATCHES.add(new Batch("spawn spots", DiffTest::buildSpawn, DiffTest::checkSpawn, "midnight"));
         BATCHES.add(new Batch("spawn spots by day", DiffTest::buildSpawn, DiffTest::checkSpawn, "noon"));
         BATCHES.add(new Batch("redstone parts", DiffTest::buildConsumer, DiffTest::checkConsumer, "noon"));
@@ -307,6 +308,70 @@ final class DiffTest {
         }
     }
 
+    // ---- soil: the rules 1.21.1 writes out in code where 26.x reads block tags ----
+
+    private static void buildSoil(BlockPos c) {
+        BlockPos pos = c.above();
+        switch (rng.nextInt(3)) {
+            case 0 -> {
+                // A grown stem with different ground on each side.
+                set(c, Blocks.FARMLAND.defaultBlockState().setValue(BlockStateProperties.MOISTURE, 7), 2 | 16);
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    set(c.relative(d), pick(List.of(Blocks.STONE, Blocks.STONE, Blocks.SAND, Blocks.GRAVEL, Blocks.DIRT, Blocks.PODZOL, Blocks.MOSS_BLOCK,
+                            Blocks.MUD, Blocks.CLAY, Blocks.DIRT_PATH, Blocks.FARMLAND, Blocks.NETHERRACK)).defaultBlockState(), 2 | 16);
+                    if (rng.nextInt(4) == 0) set(pos.relative(d), pick(List.of(Blocks.STONE, Blocks.TORCH)).defaultBlockState(), 2 | 16);
+                }
+                set(pos, (rng.nextBoolean() ? Blocks.MELON_STEM : Blocks.PUMPKIN_STEM).defaultBlockState().setValue(BlockStateProperties.AGE_7, 7), 2 | 16);
+            }
+            case 1 -> {
+                set(c, Blocks.DIRT.defaultBlockState(), 2 | 16);
+                if (rng.nextBoolean()) {
+                    set(c.relative(pick(List.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST))),
+                            pick(List.of(Blocks.WATER, Blocks.FROSTED_ICE, Blocks.ICE, Blocks.LAVA)).defaultBlockState(), 2 | 16);
+                }
+                set(pos, Blocks.SUGAR_CANE.defaultBlockState(), 2 | 16);
+            }
+            default -> {
+                set(c, Blocks.FARMLAND.defaultBlockState(), 2 | 16);
+                set(pos, pick(List.of(Blocks.STONE, Blocks.GLASS, Blocks.OAK_FENCE_GATE, Blocks.OAK_FENCE, Blocks.STONE_SLAB, Blocks.TORCH,
+                        Blocks.MELON, Blocks.OAK_SIGN, Blocks.WHITE_CARPET)).defaultBlockState(), 2 | 16);
+            }
+        }
+    }
+
+    private static void checkSoil(BlockPos c) {
+        BlockPos pos = c.above();
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof net.minecraft.world.level.block.StemBlock) {
+            Answer answer = AskWhy.explain(player, Target.block(pos, Direction.UP));
+            boolean fruited = false;
+            for (int i = 0; i < TRIES && !fruited; i++) {
+                state.randomTick(level, pos, rng);
+                fruited = level.getBlockState(pos) != state;
+            }
+            saw(fruited ? "fruit" : "no fruit");
+            if (fruited != answer.has("plant.fruit_spots")) {
+                fail("soil", c, "the stem " + (fruited ? "made" : "never made") + " a fruit, the answer says " + codes(answer));
+            }
+        } else if (state.is(Blocks.SUGAR_CANE)) {
+            boolean lives = state.canSurvive(level, pos);
+            saw(lives ? "cane lives" : "cane breaks");
+            boolean said = false;
+            Answer answer = AskWhy.explain(player, Target.block(pos, Direction.UP));
+            for (Line l : answer.lines()) if (l.code().equals("plant.cane_water") && l.text().getString().contains("keeps it alive")) said = true;
+            if (said != lives) fail("soil", c, "sugar cane " + (lives ? "stays" : "breaks") + ", the answer says otherwise " + codes(answer));
+        } else if (level.getBlockState(c).is(Blocks.FARMLAND)) {
+            boolean covered = !level.getBlockState(c).canSurvive(level, c);
+            saw(covered ? "covered" : "not covered");
+            Answer answer = AskWhy.explain(player, Target.block(c, Direction.UP));
+            if (answer.has("farmland.covered") != covered) {
+                fail("soil", c, "farmland under " + state.getBlock().getName().getString() + (covered ? " turns" : " doesn't turn") + " to dirt, the answer says " + codes(answer));
+            }
+        } else {
+            saw("changed while settling");
+        }
+    }
+
     /** True when {@code hits} out of TRIES fits a chance of {@code p} (within about 5 standard deviations). */
     private static boolean agrees(double p, int hits) {
         if (p <= 0) return hits == 0;
@@ -355,7 +420,7 @@ final class DiffTest {
         int pass = 0;
         for (int i = 0; i < TRIES; i++) {
             if (SpawnPlacements.isSpawnPositionOk(zombie, level, spot)
-                    && SpawnPlacements.checkSpawnRules(zombie, level, EntitySpawnReason.NATURAL, spot, rng)) pass++;
+                    && SpawnPlacements.checkSpawnRules(zombie, level, MobSpawnType.NATURAL, spot, rng)) pass++;
         }
         // The light engine runs on its own thread; if it moved the light here meanwhile, this cell tells nothing.
         if (!lightAt(spot).equals(lightBefore)) {
@@ -431,8 +496,8 @@ final class DiffTest {
         BlockPos pos = c.above();
         // Dispensers and droppers only notice power through the space above when something next to them
         // changes; the answer says so. Give every part that nudge, then read what the game decided.
-        level.neighborChanged(pos, Blocks.STONE, null);
-        if (level.getBlockState(pos).hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) level.neighborChanged(pos.above(), Blocks.STONE, null);
+        level.neighborChanged(pos, Blocks.STONE, pos);
+        if (level.getBlockState(pos).hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) level.neighborChanged(pos.above(), Blocks.STONE, pos.above());
         BlockState state = level.getBlockState(pos);
         if (state.isAir()) {
             fail("redstone parts", c, "the " + PLACED.get(c).getName().getString() + " placed here broke");
@@ -531,9 +596,9 @@ final class DiffTest {
                     Blocks.MOSS_CARPET.defaultBlockState(), Blocks.GLASS.defaultBlockState())), 2);
         }
         if (rng.nextInt(4) == 0) {
-            Entity creeper = Mc.entityType("creeper").create(level, EntitySpawnReason.COMMAND);
+            Entity creeper = Mc.entityType("creeper").create(level);
             if (creeper != null) {
-                creeper.snapTo(foot.getX() + 0.5 + rng.nextInt(17) - 8, foot.getY() + rng.nextInt(3), foot.getZ() + 0.5 + rng.nextInt(17) - 8, 0, 0);
+                creeper.moveTo(foot.getX() + 0.5 + rng.nextInt(17) - 8, foot.getY() + rng.nextInt(3), foot.getZ() + 0.5 + rng.nextInt(17) - 8, 0, 0);
                 if (creeper instanceof net.minecraft.world.entity.Mob mob) {
                     mob.setNoAi(true);
                     mob.setPersistenceRequired();
@@ -550,15 +615,15 @@ final class DiffTest {
         double px = foot.getX() + 0.5 + (rng.nextDouble() * 8 - 4);
         double pz = foot.getZ() + 0.5 + (rng.nextDouble() * 8 - 4);
         int py = foot.getY() + rng.nextInt(2);
-        player.snapTo(px, py, pz, 0, 0);
-        player.setRespawnPosition(null, false);
+        player.moveTo(px, py, pz, 0, 0);
+        player.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, null, 0, false, false);
         Answer answer = AskWhy.explain(player, Target.block(foot, Direction.UP));
         BlockState state = level.getBlockState(foot);
         state.useWithoutItem(level, player, new BlockHitResult(Vec3.atCenterOf(foot), Direction.UP, foot, false));
         boolean slept = player.isSleeping();
-        boolean spawnSet = player.getRespawnConfig() != null;
+        boolean spawnSet = player.getRespawnPosition() != null;
         if (slept) player.stopSleepInBed(true, true);
-        player.setRespawnPosition(null, false);
+        player.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, null, 0, false, false);
         saw(slept ? "slept" : "awake");
         saw(spawnSet ? "spawn set" : "spawn not set");
         boolean saidSleeps = !answer.blocked();
@@ -572,7 +637,7 @@ final class DiffTest {
     // ---- animals: "feed it this to get it ready" vs really feeding it ----
 
     private static final List<String> ANIMALS = List.of("cow", "pig", "sheep", "chicken", "rabbit", "wolf", "cat", "horse", "donkey",
-            "llama", "camel", "goat", "fox", "bee", "panda", "hoglin", "armadillo", "turtle", "frog", "strider", "ocelot", "mooshroom", "mule", "trader_llama", "zombie_horse", "skeleton_horse", "sniffer", "axolotl", "polar_bear", "happy_ghast");
+            "llama", "camel", "goat", "fox", "bee", "panda", "hoglin", "armadillo", "turtle", "frog", "strider", "ocelot", "mooshroom", "mule", "trader_llama", "zombie_horse", "skeleton_horse", "sniffer", "axolotl", "polar_bear");
     private static final List<net.minecraft.world.item.Item> FOODS = List.of(net.minecraft.world.item.Items.WHEAT, net.minecraft.world.item.Items.WHEAT_SEEDS,
             net.minecraft.world.item.Items.CARROT, net.minecraft.world.item.Items.GOLDEN_CARROT, net.minecraft.world.item.Items.GOLDEN_APPLE,
             net.minecraft.world.item.Items.HAY_BLOCK, net.minecraft.world.item.Items.BEEF, net.minecraft.world.item.Items.COD,
@@ -589,13 +654,13 @@ final class DiffTest {
     }
 
     private static net.minecraft.world.entity.animal.@org.jspecify.annotations.Nullable Animal makeAnimal(BlockPos c, AnimalSpec spec) {
-        Entity e = Mc.entityType(spec.type).create(level, EntitySpawnReason.COMMAND);
+        Entity e = Mc.entityType(spec.type).create(level);
         if (!(e instanceof net.minecraft.world.entity.animal.Animal animal)) return null;
-        animal.snapTo(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 0, 0);
+        animal.moveTo(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 0, 0);
         animal.setNoAi(true);
         animal.setAge(spec.age);
         if (spec.tame && animal instanceof net.minecraft.world.entity.TamableAnimal tamable) tamable.tame(player);
-        if (spec.tame && animal instanceof net.minecraft.world.entity.animal.equine.AbstractHorse horse) horse.setTamed(true);
+        if (spec.tame && animal instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) horse.setTamed(true);
         if (spec.hurt) animal.setHealth(animal.getMaxHealth() / 2);
         level.addFreshEntity(animal);
         return animal;
@@ -611,9 +676,9 @@ final class DiffTest {
             try {
                 net.minecraft.world.item.ItemStack food = new net.minecraft.world.item.ItemStack(item);
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, food.copy());
-                player.snapTo(animal.getX() + 1, animal.getY(), animal.getZ(), 90, 0);
+                player.moveTo(animal.getX() + 1, animal.getY(), animal.getZ(), 90, 0);
                 Answer answer = AskWhy.explain(player, Target.of(animal));
-                player.interactOn(animal, net.minecraft.world.InteractionHand.MAIN_HAND, animal.position().add(0, animal.getBbHeight() / 2, 0));
+                player.interactOn(animal, net.minecraft.world.InteractionHand.MAIN_HAND);
                 boolean ready = animal.isInLove();
                 boolean said = answer.has("animal.feed_this");
                 if (answer.has("animal.never")) {

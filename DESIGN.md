@@ -1,6 +1,6 @@
 # Ask Why: design and list of checks
 
-Working draft, Dec 14, 2026. Minecraft 26.1 to 26.4, Fabric and NeoForge. Authors: WBMJunior and Claude. LGPL-3.0.
+Working draft, Dec 14, 2026. Minecraft 26.1 to 26.4, Fabric and NeoForge (this branch: 1.21.1; README.md lists the rules that differ). Authors: WBMJunior and Claude. LGPL-3.0.
 Mod id `askwhy` (Modrinth slugs `ask-why` and `askwhy` were both free on Dec 14).
 
 ## What Ask Why is

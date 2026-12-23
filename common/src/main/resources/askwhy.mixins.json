@@ -2,11 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "net.wbmjunior.askwhy.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "AbstractVillagerAccessor",
     "DiodeBlockInvoker",
-    "StemBlockAccessor",
     "VillagerAccessor"
   ],
   "client": [

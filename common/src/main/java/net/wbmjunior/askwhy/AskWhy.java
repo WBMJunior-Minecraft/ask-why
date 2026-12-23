@@ -84,7 +84,7 @@ public final class AskWhy {
 
     /** A player asked, by key (mod on the client) or by command. */
     public static void ask(ServerPlayer player, boolean byCommand) {
-        int now = player.level().getServer().getTickCount();
+        int now = player.serverLevel().getServer().getTickCount();
         Integer last = LAST_ASK.get(player.getUUID());
         if (last != null && now - last < MIN_TICKS_BETWEEN && now >= last) return;
         LAST_ASK.put(player.getUUID(), now);
@@ -102,12 +102,17 @@ public final class AskWhy {
                 return pick == null ? ItemStack.EMPTY : pick;
             }
             if (target.pos() != null) {
-                return player.level().getBlockState(target.pos()).getCloneItemStack(player.level(), target.pos(), false);
+                return cloneItem(player.serverLevel(), target.pos());
             }
         } catch (RuntimeException e) {
             // A modded block or entity can throw here; a missing picture is fine.
         }
         return ItemStack.EMPTY;
+    }
+
+    private static ItemStack cloneItem(ServerLevel level, BlockPos pos) {
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        return state.getBlock().getCloneItemStack(level, pos, state);
     }
 
     /**
@@ -176,7 +181,7 @@ public final class AskWhy {
             // Vanilla clients can't make entities glow just for one player, so point at them instead.
             if (!modded) {
                 for (int id : answer.entities()) {
-                    Entity e = player.level().getEntity(id);
+                    Entity e = player.serverLevel().getEntity(id);
                     if (e != null) particle(player, e.getX(), e.getY() + e.getBbHeight() + 0.3, e.getZ());
                 }
             }
@@ -185,8 +190,8 @@ public final class AskWhy {
     }
 
     private static void particle(ServerPlayer player, double x, double y, double z) {
-        ServerLevel level = player.level();
-        level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, true, x, y, z, 6, 0.2, 0.2, 0.2, 0.0);
+        ServerLevel level = player.serverLevel();
+        level.sendParticles(player, ParticleTypes.HAPPY_VILLAGER, true, x, y, z, 6, 0.2, 0.2, 0.2, 0.0);
     }
 
     public static Component toChat(Answer answer) {

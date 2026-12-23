@@ -1,6 +1,5 @@
 package net.wbmjunior.askwhy.neoforge;
 
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -10,7 +9,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.common.NeoForge;
 import net.wbmjunior.askwhy.AskWhy;
 import net.wbmjunior.askwhy.client.AskWhyClient;
@@ -25,11 +24,7 @@ public final class AskWhyNeoForgeClient {
         // The Config button in the Mods list opens Ask Why's settings.
         container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new SettingsScreen(parent));
         net.wbmjunior.askwhy.config.ClientConfig.load(net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get());
-        modBus.addListener((RegisterKeyMappingsEvent event) -> {
-            KeyMapping.Category category = new KeyMapping.Category(AskWhyClient.CATEGORY_ID);
-            event.registerCategory(category);
-            event.register(AskWhyClient.createKey(category));
-        });
+        modBus.addListener((RegisterKeyMappingsEvent event) -> event.register(AskWhyClient.createKey()));
         NeoForgeHud.register(modBus);
         ClientNetwork.Holder.instance = new ClientNetwork() {
             @Override
@@ -40,7 +35,7 @@ public final class AskWhyNeoForgeClient {
 
             @Override
             public void ask() {
-                ClientPacketDistributor.sendToServer(AskPayload.INSTANCE);
+                PacketDistributor.sendToServer(AskPayload.INSTANCE);
             }
         };
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> AskWhyClient.onClientTick(Minecraft.getInstance()));

@@ -5,13 +5,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.FarmBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
 import org.jspecify.annotations.Nullable;
 
-/** Why farmland is dry, and whether it will turn back to dirt. Mirrors FarmlandBlock.randomTick. */
+/** Why farmland is dry, and whether it will turn back to dirt. Mirrors FarmBlock.randomTick. */
 public final class FarmlandCheck implements Check {
     @Override
     public String subject() {
@@ -21,13 +23,13 @@ public final class FarmlandCheck implements Check {
     @Override
     public @Nullable Answer explain(ServerPlayer player, Target target) {
         if (!target.isBlock()) return null;
-        ServerLevel level = player.level();
+        ServerLevel level = player.serverLevel();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof FarmlandBlock)) return null;
+        if (!(state.getBlock() instanceof FarmBlock)) return null;
 
         Answer.Builder a = new Answer.Builder(state.getBlock().getName());
-        int moisture = state.getValue(FarmlandBlock.MOISTURE);
+        int moisture = state.getValue(FarmBlock.MOISTURE);
         BlockPos water = nearestWater(level, pos);
         boolean raining = level.isRainingAt(pos.above());
         boolean keptByCrop = level.getBlockState(pos.above()).is(BlockTags.MAINTAINS_FARMLAND);
@@ -48,14 +50,16 @@ public final class FarmlandCheck implements Check {
         if (water == null && !raining && moisture == 0 && !keptByCrop) {
             a.blocker("farmland.revert", T.t("farmland.revert", "Dry and with nothing planted, it will turn back into dirt. Plant something or bring water closer"));
         }
-        if (level.getBlockState(pos.above()).isSolid() && !keptByCrop) {
+        // FarmBlock.canSurvive: fence gates and blocks a piston is moving count as solid but don't press on it.
+        BlockState onTop = level.getBlockState(pos.above());
+        if (onTop.isSolid() && !(onTop.getBlock() instanceof FenceGateBlock) && !(onTop.getBlock() instanceof MovingPistonBlock)) {
             a.blocker("farmland.covered", T.t("farmland.covered", "A solid block on top turns it back into dirt"));
         }
         a.info("farmland.trample", T.t("farmland.trample", "Jumping or falling onto it can trample it back to dirt"));
         return a.build();
     }
 
-    /** FarmlandBlock.isNearWater: any water from (-4, 0, -4) to (4, 1, 4). Returns the nearest one, or null. */
+    /** FarmBlock.isNearWater: any water from (-4, 0, -4) to (4, 1, 4). Returns the nearest one, or null. */
     static @Nullable BlockPos nearestWater(ServerLevel level, BlockPos pos) {
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
