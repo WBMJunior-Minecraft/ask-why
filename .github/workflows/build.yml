@@ -44,7 +44,7 @@ jobs:
                 echo "::error::$loader self-test failed (Jade: $jade)"
                 exit 1
               fi
-              if [ "$jade" = yes ] && ! grep -q "AskWhyJadePlugin loaded" "$log"; then
+              if [ "$jade" = yes ] && ! grep -q "Loaded plugin from net.wbmjunior.askwhy.compat.jade.AskWhyJadePlugin" "$log"; then
                 tail -n 150 "$log"
                 echo "::error::Jade didn't load Ask Why's plugin on $loader"
                 exit 1

@@ -31,6 +31,8 @@ public final class ClientTest {
             // Optional scene for screenshots, run as the (op) test player: commands split by ";".
             for (String command : setup.split(";")) mc.player.connection.sendCommand(command.strip());
         }
+        // The "chat can't be verified" notice would cover the panel in the pictures.
+        mc.getToasts().clear();
         // Look down a few ticks before asking, so the server already knows.
         if (inWorld == 92 && setup == null) mc.player.setXRot(90);
         if (inWorld == 96 && setup != null) {
