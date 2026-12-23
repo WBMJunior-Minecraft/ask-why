@@ -277,6 +277,9 @@ final class SelfTest {
         v.setVillagerData(v.getVillagerData().withProfession(level.registryAccess(),
                 net.minecraft.world.entity.npc.villager.VillagerProfession.FARMER));
         bugMobs.add(farmer);
+        // A llama and a trader llama.
+        bugMobs.add(spawn(Mc.entityType("llama"), o.offset(-3, 1, 8), false));
+        bugMobs.add(spawn(Mc.entityType("trader_llama"), o.offset(-3, 1, 10), false));
         spawned.addAll(bugMobs);
     }
 
@@ -332,6 +335,16 @@ final class SelfTest {
         donkey.setInLove(null);
         Answer mule = expect("horse beside a donkey", Target.of(horse));
         if (mule.has("animal.no_partner_none") || mule.has("animal.no_partner")) failures.add("horse beside a donkey: " + codes(mule));
+
+        // Llamas and trader llamas breed with each other: a llama looks for any kind of llama.
+        net.minecraft.world.entity.animal.equine.AbstractHorse llama = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(3);
+        net.minecraft.world.entity.animal.equine.AbstractHorse trader = (net.minecraft.world.entity.animal.equine.AbstractHorse) bugMobs.get(4);
+        for (var l : List.of(llama, trader)) {
+            l.setTamed(true);
+            l.setInLove(null);
+        }
+        if (!llama.canMate(trader)) failures.add("the game doesn't let a llama mate with a trader llama");
+        expect("llama beside a trader llama", Target.of(llama), "animal.partner");
 
         // Asking about a villager doesn't roll its trades.
         Entity farmer = bugMobs.get(2);
