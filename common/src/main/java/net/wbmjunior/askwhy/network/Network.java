@@ -8,6 +8,9 @@ public interface Network {
 
     void send(ServerPlayer player, AnswerPayload payload);
 
+    /** Self-test only: lets a stand-in player's connection take the messages other mods send when someone joins. */
+    default void prepareTestConnection(net.minecraft.network.Connection connection) {}
+
     final class Holder {
         public static Network instance = new Network() {
             @Override

@@ -526,6 +526,7 @@ final class SelfTest {
         ServerPlayer joined = new ServerPlayer(server, server.overworld(), cookie.gameProfile(), cookie.clientInformation());
         Connection connection = new Connection(PacketFlow.SERVERBOUND);
         new EmbeddedChannel(connection);
+        net.wbmjunior.askwhy.network.Network.Holder.instance.prepareTestConnection(connection);
         server.getPlayerList().placeNewPlayer(connection, joined, cookie);
         return joined;
     }

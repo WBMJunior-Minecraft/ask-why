@@ -38,6 +38,11 @@ public final class AskWhyNeoForge {
             public void send(ServerPlayer player, AnswerPayload payload) {
                 PacketDistributor.sendToPlayer(player, payload);
             }
+
+            @Override
+            public void prepareTestConnection(net.minecraft.network.Connection connection) {
+                net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(connection);
+            }
         };
 
         NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> AskWhy.registerCommands(event.getDispatcher()));
