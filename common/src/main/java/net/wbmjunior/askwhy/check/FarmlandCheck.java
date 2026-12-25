@@ -9,6 +9,7 @@ import net.minecraft.world.level.block.FarmlandBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.wbmjunior.askwhy.answer.Answer;
 import net.wbmjunior.askwhy.answer.T;
+import net.wbmjunior.askwhy.mixin.FarmBlockInvoker;
 import org.jspecify.annotations.Nullable;
 
 /** Why farmland is dry, and whether it will turn back to dirt. Mirrors FarmlandBlock.randomTick. */
@@ -24,17 +25,20 @@ public final class FarmlandCheck implements Check {
         ServerLevel level = player.level();
         BlockPos pos = target.pos();
         BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof FarmlandBlock)) return null;
+        if (!(state.getBlock() instanceof FarmlandBlock) || !state.hasProperty(FarmlandBlock.MOISTURE)) return null;
 
         Answer.Builder a = new Answer.Builder(state.getBlock().getName());
         int moisture = state.getValue(FarmlandBlock.MOISTURE);
-        BlockPos water = nearestWater(level, pos);
+        boolean near = FarmBlockInvoker.askwhy$isNearWater(level, pos);
+        BlockPos water = near ? nearestWater(level, pos) : null;
         boolean raining = level.isRainingAt(pos.above());
         boolean keptByCrop = level.getBlockState(pos.above()).is(BlockTags.MAINTAINS_FARMLAND);
 
         if (water != null) {
             a.fine("farmland.water", T.t("farmland.water", "Water within 4 blocks keeps it wet (marked)"));
             a.point(water);
+        } else if (near) {
+            a.fine("farmland.water", T.t("farmland.watered", "Something from another mod keeps it wet"));
         } else if (raining) {
             a.fine("farmland.rain", T.t("farmland.rain", "Rain is keeping it wet for now"));
         } else {
@@ -45,7 +49,7 @@ public final class FarmlandCheck implements Check {
                 ? T.t("farmland.wet", "Wet now (moisture %s of 7)", moisture)
                 : T.t("farmland.dry", "Dry now"));
 
-        if (water == null && !raining && moisture == 0 && !keptByCrop) {
+        if (!near && !raining && moisture == 0 && !keptByCrop) {
             a.blocker("farmland.revert", T.t("farmland.revert", "Dry and with nothing planted, it will turn back into dirt. Plant something or bring water closer"));
         }
         if (level.getBlockState(pos.above()).isSolid() && !keptByCrop) {
