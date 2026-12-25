@@ -951,7 +951,12 @@ final class DiffTest {
         Answer answer = AskWhy.explain(player, Target.block(asked, Direction.NORTH));
         boolean said = !answer.blocked() && !answer.has("plant.max_height");
         BlockPos top = c.above(height);
-        for (int i = 0; i < 40 && level.getBlockState(top).is(block); i++) level.getBlockState(top).randomTick(level, top, rng);
+        if (said && block == Blocks.CACTUS && !answer.has("plant.cactus_flower")) fail("cane and cactus", c, "no word about the flower that can stop a cactus");
+        for (int i = 0; i < 80 && level.getBlockState(top).is(block); i++) {
+            level.getBlockState(top).randomTick(level, top, rng);
+            // The flower it may grow along the way stops it, as the answer says. Break it and go on.
+            if (said && level.getBlockState(top.above()).is(Blocks.CACTUS_FLOWER)) set(top.above(), Blocks.AIR.defaultBlockState(), 2 | 16);
+        }
         boolean grew = level.getBlockState(top.above()).is(block);
         saw(grew ? "grew" : "stopped");
         if (said != grew) {

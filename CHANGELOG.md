@@ -5,7 +5,7 @@
 First release. Look at something that isn't working and press **Y**: Ask Why tells you why, in plain words.
 
 - Beds: night or storm, monsters nearby (they glow), too far, someone already in it, wrong dimension.
-- Plants: crops, saplings, mangrove propagules, stems, sugar cane, cactus, nether wart, berries and farmland: light, water, room, soil and how long growth takes. On NeoForge, farmland from other mods counts the way the game counts it.
+- Plants: crops, saplings, mangrove propagules, stems, sugar cane, cactus and the flower that can stop it, nether wart, berries and farmland: light, water, room, soil and how long growth takes. On NeoForge, farmland from other mods counts the way the game counts it.
 - Monster spawn spots: the floor block, the room, block and sky light, distance from you, and the chance right now.
 - Animals and villagers: food, breeding cooldowns, partners it can and can't see (llamas and trader llamas count for each other), bamboo for pandas, turtles with an egg, baby timers, beds, job sites and restocks.
 - Redstone: pistons that can't move a block, repeaters and comparators, lamps, hoppers and dust, tracing power back to where it comes from.

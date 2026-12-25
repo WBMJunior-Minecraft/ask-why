@@ -334,6 +334,7 @@ public final class PlantCheck implements Check {
             a.info("plant.cane_light", T.t("plant.cane_light", "Sugar cane ignores light"));
         } else {
             a.info("plant.cactus", T.t("plant.cactus", "Cactus ignores light. Any solid block beside it breaks it"));
+            a.info("plant.cactus_flower", T.t("plant.cactus_flower", "Now and then it grows a flower on top. That stops it until you break the flower"));
         }
         // Both grow one block after 16 random ticks on the top block.
         int tickSpeed = level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
