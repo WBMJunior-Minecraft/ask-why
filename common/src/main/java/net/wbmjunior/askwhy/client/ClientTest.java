@@ -19,13 +19,21 @@ public final class ClientTest {
         return System.getenv("ASKWHY_CLIENTTEST") != null;
     }
 
+    /** How many players to wait for before starting, so that they ask at the same time. */
+    private static final int PLAYERS = Integer.parseInt(System.getenv().getOrDefault("ASKWHY_CLIENTTEST_PLAYERS", "1"));
+
     private static int inWorld;
     private static boolean done;
     private static Answer before;
 
     public static void tick(Minecraft mc) {
         if (done || mc.player == null || mc.level == null) return;
+        if (inWorld == 0 && mc.player.connection.getOnlinePlayers().size() < PLAYERS) return;
         inWorld++;
+        // A second player stands well away on a redstone lamp, so an answer that reaches the wrong player shows.
+        boolean second = !mc.player.getGameProfile().getName().equals("Tester");
+        if (second && inWorld == 20) mc.player.connection.sendCommand("tp @s ~40 ~ ~");
+        if (second && inWorld == 60) mc.player.connection.sendCommand("setblock ~ ~-1 ~ redstone_lamp");
         String setup = System.getenv("ASKWHY_CLIENTTEST_SETUP");
         if (inWorld == 60 && setup != null) {
             // Optional scene for screenshots, run as the (op) test player: commands split by ";".
@@ -48,6 +56,10 @@ public final class ClientTest {
             if (got == null || got == before) problem = "no answer arrived";
             else if (got.title().getString().equals("Ask Why")) problem = "the answer is about nothing";
             else if (!AskWhyClient.rendered()) problem = "panel never drew";
+            String under = mc.level.getBlockState(mc.player.getBlockPosBelowThatAffectsMyMovement()).getBlock().getName().getString();
+            if (problem == null && PLAYERS > 1 && !got.title().getString().contains(under)) {
+                problem = "standing on " + under + ", but the answer is about " + got.title().getString();
+            }
             if (problem == null && !got.entities().isEmpty() && !mc.shouldEntityAppearGlowing(mc.level.getEntity(got.entities().get(0)))) {
                 problem = "glow hook not applied";
             }
