@@ -44,6 +44,7 @@ Jade is optional. When it's installed, Jade's tooltip gets one short Ask Why lin
 
 ## Good to know
 
+- Xaero's Minimap also uses **Y**, for its settings. If you have both, Ask Why tells you once in chat; please pick another key for one of them in Options, Controls, Key Binds.
 - Ask Why never changes how the game works, and it never tells you things you couldn't find out yourself. There's no X-ray, and no peeking at future random rolls.
 - It knows the vanilla rules. Modded crops and machines aren't covered, and an answer can be wrong where another mod changes a vanilla rule.
 
@@ -59,7 +60,7 @@ Every answer follows the 1.21.1 game, which has a few rules of its own:
 
 Java 21 is needed. `./gradlew build` makes both jars, in `fabric/build/libs` and `neoforge/build/libs`.
 
-`ASKWHY_SELFTEST=1 ./gradlew :fabric:runServer` (or `:neoforge:runServer`) builds test scenes on a real server and checks the answers, then builds about 2,000 random scenes and compares each answer with what the game itself does there. GitHub runs it on every push, on both loaders, with and without Jade, and also joins a server with a real client (`scripts/client-join-test.sh fabric` or `neoforge`).
+`ASKWHY_SELFTEST=1 ./gradlew :fabric:runServer` (or `:neoforge:runServer`) builds test scenes on a real server and checks the answers, then builds about 2,900 random scenes and compares each answer with what the game itself does there. GitHub runs it on every push, on both loaders, with and without Jade, and also joins a server with a real client (`scripts/client-join-test.sh fabric` or `neoforge`).
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and releasing is described in [RELEASING.md](RELEASING.md). The design notes are in [docs/DESIGN.md](docs/DESIGN.md).
 

@@ -5,13 +5,14 @@
 First release for Minecraft 1.21.1, with the same features as Ask Why for 26.x and every answer checked against the 1.21.1 game. Look at something that isn't working and press **Y**: Ask Why tells you why, in plain words.
 
 - Beds: night or storm, monsters nearby (they glow), too far, someone already in it, wrong dimension.
-- Plants: crops, saplings, stems, sugar cane, cactus, nether wart, berries and farmland: light, water, room, soil and how long growth takes.
+- Plants: crops, saplings, mangrove propagules, stems, sugar cane, cactus, nether wart, berries and farmland: light, water, room, soil and how long growth takes. On NeoForge, farmland from other mods counts the way the game counts it.
 - Monster spawn spots: the floor block, the room, block and sky light, distance from you, and the chance right now.
-- Animals and villagers: food, breeding cooldowns, baby timers, beds, job sites and restocks.
+- Animals and villagers: food, breeding cooldowns, baby timers, partners it can and can't see, bamboo for pandas, turtles with an egg, beds, job sites and restocks.
 - Redstone: pistons that can't move a block, repeaters and comparators, lamps, hoppers and dust, tracing power back to where it comes from.
 - A small panel at the top of the screen with a picture, the name and a coloured working, slowed or not working line. Press Y again for every detail. Hold Y to keep it up.
 - Settings from Mod Menu on Fabric or the Mods list on NeoForge.
 - Optional Jade line: with Jade installed, Jade's tooltip shows one short Ask Why line, like "✖ Only at night  Y for why".
+- With Xaero's Minimap installed, a one-time chat message says when both mods use the same key (Y by default) and where to change it.
 - Runs on the server, so the answers match the world. Players without the mod can use `/askwhy`.
 - Minecraft 1.21.1, on Fabric and NeoForge.
 

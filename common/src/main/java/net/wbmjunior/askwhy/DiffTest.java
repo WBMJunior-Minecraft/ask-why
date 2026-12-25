@@ -52,7 +52,11 @@ final class DiffTest {
     private static final int SETTLE = 12;
     private static final int GIVE_UP = 400;
 
-    private record Batch(String name, Consumer<BlockPos> build, Consumer<BlockPos> check, String time) {}
+    private record Batch(String name, Consumer<BlockPos> build, Consumer<BlockPos> check, String time, int runs) {
+        Batch(String name, Consumer<BlockPos> build, Consumer<BlockPos> check, String time) {
+            this(name, build, check, time, 0);
+        }
+    }
 
     private static ServerLevel level;
     private static ServerPlayer player;
@@ -96,12 +100,38 @@ final class DiffTest {
         BATCHES.add(new Batch("beds by night", DiffTest::buildBed, DiffTest::checkBed, "midnight"));
         BATCHES.add(new Batch("beds by day", DiffTest::buildBed, DiffTest::checkBed, "noon"));
         BATCHES.add(new Batch("feeding animals", DiffTest::buildAnimal, DiffTest::checkAnimal, "noon"));
+        BATCHES.add(new Batch("saplings", DiffTest::buildSapling, DiffTest::checkSapling, "noon"));
+        BATCHES.add(new Batch("saplings at night", DiffTest::buildSapling, DiffTest::checkSapling, "midnight"));
+        BATCHES.add(new Batch("cane and cactus", DiffTest::buildTall, DiffTest::checkTall, "noon"));
+        MODDED_CROPS.clear();
+        MODDED_SOIL.clear();
+        for (Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft")) continue;
+            if (block instanceof net.minecraft.world.level.block.FarmBlock) MODDED_SOIL.add(block);
+            if (block instanceof net.minecraft.world.level.block.CropBlock && !growsItsOwnWay(block)) MODDED_CROPS.add(block);
+        }
+        // Only when the test server runs with mods that add some, such as Farmer's Delight.
+        if (!MODDED_SOIL.isEmpty() || !MODDED_CROPS.isEmpty()) {
+            AskWhy.LOG.info("Self-test: soil {} and crops {} from other mods", MODDED_SOIL, MODDED_CROPS);
+            BATCHES.add(new Batch("other mods' crops", DiffTest::buildModded, DiffTest::checkPlant, "noon"));
+        }
+        BATCHES.add(new Batch("villagers", DiffTest::buildVillager, DiffTest::checkVillager, "noon"));
         List<Batch> once = new ArrayList<>(BATCHES);
         for (int round = 2; round <= 3; round++) for (Batch b : once) BATCHES.add(new Batch(b.name + " " + round, b.build, b.check, b.time));
+        PAIRS.clear();
+        pairIndex = 0;
+        for (int i = 0; i * PAIRS_PER_BATCH < PAIR_SPECS.size(); i++) {
+            BATCHES.add(new Batch("breeding pairs " + (i + 1), DiffTest::buildPair, DiffTest::checkPair, "noon", 340));
+        }
+        BATCHES.add(new Batch("every block", c -> {}, DiffTest::checkEveryBlock, "noon"));
+        BATCHES.add(new Batch("every mob", c -> {}, DiffTest::checkEveryMob, "noon"));
         batch = 0;
         tick = 0;
         builtAt = -1;
+        waitUntil = -1;
     }
+
+    private static int waitUntil;
 
     /** Runs one tick of the test. Returns true once every batch is checked. */
     static boolean tick() {
@@ -134,6 +164,13 @@ final class DiffTest {
                 return false;
             }
         }
+        // Some scenes need the game to run on for a while: ask first, then see what happened.
+        if (b.runs > 0 && waitUntil < 0) {
+            forEachCell(DiffTest::askPair);
+            waitUntil = tick + b.runs;
+        }
+        if (tick < waitUntil) return false;
+        waitUntil = -1;
         forEachCell(c -> {
             scenes++;
             try {
@@ -269,6 +306,37 @@ final class DiffTest {
         randomLight(c);
     }
 
+    private static final List<Block> MODDED_CROPS = new ArrayList<>();
+    private static final List<Block> MODDED_SOIL = new ArrayList<>();
+
+    /** A crop with random ticks of its own, such as tomatoes on a rope, can follow any rule. The answer says so. */
+    private static boolean growsItsOwnWay(Block crop) {
+        for (Class<?> type = crop.getClass(); type != net.minecraft.world.level.block.CropBlock.class; type = type.getSuperclass()) {
+            for (var method : type.getDeclaredMethods()) {
+                if (java.util.Arrays.equals(method.getParameterTypes(), new Class<?>[] {BlockState.class, ServerLevel.class, BlockPos.class, RandomSource.class})
+                        && method.getName().equals("randomTick")) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Vanilla and other mods' crops on vanilla and other mods' farmland. */
+    private static void buildModded(BlockPos c) {
+        List<Block> soils = new ArrayList<>(MODDED_SOIL);
+        soils.add(Blocks.FARMLAND);
+        List<Block> crops = new ArrayList<>(MODDED_CROPS);
+        crops.add(Blocks.WHEAT);
+        crops.add(Blocks.BEETROOTS);
+        set(c.below(), Blocks.STONE.defaultBlockState(), 2 | 16);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            BlockState soil = pick(soils).defaultBlockState();
+            if (soil.hasProperty(BlockStateProperties.MOISTURE)) soil = soil.setValue(BlockStateProperties.MOISTURE, rng.nextBoolean() ? 0 : 7);
+            set(c.offset(x, 0, z), soil, 2 | 16);
+        }
+        net.minecraft.world.level.block.CropBlock crop = (net.minecraft.world.level.block.CropBlock) pick(crops);
+        set(c.above(), crop.getStateForAge(rng.nextInt(Math.max(1, crop.getMaxAge()))), 2 | 16);
+    }
+
     private static void checkPlant(BlockPos c) {
         BlockPos pos = c.above();
         BlockState state = level.getBlockState(pos);
@@ -350,7 +418,7 @@ final class DiffTest {
                 fruited = level.getBlockState(pos) != state;
             }
             saw(fruited ? "fruit" : "no fruit");
-            if (fruited != answer.has("plant.fruit_spots")) {
+            if (fruited != (answer.has("plant.fruit_spots") && !answer.blocked())) {
                 fail("soil", c, "the stem " + (fruited ? "made" : "never made") + " a fruit, the answer says " + codes(answer));
             }
         } else if (state.is(Blocks.SUGAR_CANE)) {
@@ -637,20 +705,21 @@ final class DiffTest {
     // ---- animals: "feed it this to get it ready" vs really feeding it ----
 
     private static final List<String> ANIMALS = List.of("cow", "pig", "sheep", "chicken", "rabbit", "wolf", "cat", "horse", "donkey",
-            "llama", "camel", "goat", "fox", "bee", "panda", "hoglin", "armadillo", "turtle", "frog", "strider", "ocelot", "mooshroom", "mule", "trader_llama", "zombie_horse", "skeleton_horse", "sniffer", "axolotl", "polar_bear");
+            "turtle", "armadillo", "hoglin", "sniffer", "axolotl", "polar_bear", "parrot", "llama", "camel", "goat", "fox", "bee", "panda", "hoglin", "armadillo", "turtle", "frog", "strider", "ocelot", "mooshroom", "mule", "trader_llama", "zombie_horse", "skeleton_horse", "sniffer", "axolotl", "polar_bear");
     private static final List<net.minecraft.world.item.Item> FOODS = List.of(net.minecraft.world.item.Items.WHEAT, net.minecraft.world.item.Items.WHEAT_SEEDS,
             net.minecraft.world.item.Items.CARROT, net.minecraft.world.item.Items.GOLDEN_CARROT, net.minecraft.world.item.Items.GOLDEN_APPLE,
             net.minecraft.world.item.Items.HAY_BLOCK, net.minecraft.world.item.Items.BEEF, net.minecraft.world.item.Items.COD,
             net.minecraft.world.item.Items.SUGAR, net.minecraft.world.item.Items.APPLE, net.minecraft.world.item.Items.CACTUS,
             net.minecraft.world.item.Items.BAMBOO, net.minecraft.world.item.Items.SWEET_BERRIES, net.minecraft.world.item.Items.DANDELION,
             net.minecraft.world.item.Items.CRIMSON_FUNGUS, net.minecraft.world.item.Items.SPIDER_EYE, net.minecraft.world.item.Items.SEAGRASS,
-            net.minecraft.world.item.Items.SLIME_BALL, net.minecraft.world.item.Items.WARPED_FUNGUS, net.minecraft.world.item.Items.STICK);
-    private record AnimalSpec(String type, int age, boolean tame, boolean hurt) {}
+            net.minecraft.world.item.Items.SLIME_BALL, net.minecraft.world.item.Items.WARPED_FUNGUS, net.minecraft.world.item.Items.STICK,
+            net.minecraft.world.item.Items.TORCHFLOWER_SEEDS, net.minecraft.world.item.Items.TROPICAL_FISH_BUCKET);
+    private record AnimalSpec(String type, int age, boolean tame, boolean hurt, boolean busy) {}
     private static final java.util.Map<BlockPos, AnimalSpec> ANIMAL_AT = new java.util.HashMap<>();
 
     private static void buildAnimal(BlockPos c) {
         int ageRoll = rng.nextInt(6);
-        ANIMAL_AT.put(c, new AnimalSpec(pick(ANIMALS), ageRoll == 0 ? -24000 : ageRoll == 1 ? 6000 : 0, rng.nextInt(3) != 0, rng.nextInt(3) == 0));
+        ANIMAL_AT.put(c, new AnimalSpec(pick(ANIMALS), ageRoll == 0 ? -24000 : ageRoll == 1 ? 6000 : 0, rng.nextInt(3) != 0, rng.nextInt(3) == 0, rng.nextInt(3) == 0));
     }
 
     private static net.minecraft.world.entity.animal.@org.jspecify.annotations.Nullable Animal makeAnimal(BlockPos c, AnimalSpec spec) {
@@ -662,6 +731,7 @@ final class DiffTest {
         if (spec.tame && animal instanceof net.minecraft.world.entity.TamableAnimal tamable) tamable.tame(player);
         if (spec.tame && animal instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) horse.setTamed(true);
         if (spec.hurt) animal.setHealth(animal.getMaxHealth() / 2);
+        if (spec.busy) makeBusy(animal);
         level.addFreshEntity(animal);
         return animal;
     }
@@ -683,7 +753,7 @@ final class DiffTest {
                 boolean said = answer.has("animal.feed_this");
                 if (answer.has("animal.never")) {
                     // Hearts or not, it must not be able to mate with a ready one of its own kind.
-                    net.minecraft.world.entity.animal.Animal other = makeAnimal(c, new AnimalSpec(spec.type, 0, true, false));
+                    net.minecraft.world.entity.animal.Animal other = makeAnimal(c, new AnimalSpec(spec.type, 0, true, false, false));
                     if (other != null) {
                         animal.setAge(0);
                         animal.setHealth(animal.getMaxHealth());
@@ -706,6 +776,336 @@ final class DiffTest {
                 player.stopRiding();
                 animal.discard();
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+    }
+
+    /** The states in which some animals eat but don't get ready to breed (their canFallInLove). */
+    private static void makeBusy(net.minecraft.world.entity.animal.Animal animal) {
+        if (animal instanceof net.minecraft.world.entity.animal.Turtle) edit(animal, tag -> tag.putBoolean("HasEgg", true));
+        if (animal instanceof net.minecraft.world.entity.animal.armadillo.Armadillo armadillo) {
+            armadillo.switchToState(net.minecraft.world.entity.animal.armadillo.Armadillo.ArmadilloState.SCARED);
+        }
+        if (animal instanceof net.minecraft.world.entity.monster.hoglin.Hoglin) {
+            animal.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.PACIFIED, true);
+        }
+    }
+
+    private static void edit(Entity entity, Consumer<net.minecraft.nbt.CompoundTag> change) {
+        net.minecraft.nbt.CompoundTag tag = entity.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        change.accept(tag);
+        entity.load(tag);
+    }
+
+    // ---- pairs of animals: "a partner is ready nearby" vs whether they really have a child ----
+
+    private enum Twist { NONE, FIRST_SITS, SECOND_SITS, BOTH_SIT, WALL, FAR, SECOND_NOT_READY, SECOND_HURT, SECOND_WILD, EGG, BAMBOO, DIGGING }
+
+    private record PairSpec(String first, String second, Twist twist) {}
+
+    private static final int PAIRS_PER_BATCH = GRID * GRID / 4;
+    private static final List<PairSpec> PAIR_SPECS = pairSpecs();
+    private static int pairIndex;
+
+    private static List<PairSpec> pairSpecs() {
+        List<PairSpec> out = new ArrayList<>();
+        for (String type : List.of("cow", "pig", "sheep", "chicken", "rabbit", "wolf", "cat", "horse", "llama", "camel", "goat", "fox", "bee", "panda",
+                "hoglin", "armadillo", "turtle", "frog", "strider", "ocelot", "mooshroom", "sniffer", "axolotl")) out.add(new PairSpec(type, type, Twist.NONE));
+        out.add(new PairSpec("horse", "donkey", Twist.NONE));
+        out.add(new PairSpec("llama", "trader_llama", Twist.NONE));
+        out.add(new PairSpec("cow", "mooshroom", Twist.NONE));
+        for (String type : List.of("wolf", "cat")) {
+            for (Twist t : List.of(Twist.FIRST_SITS, Twist.SECOND_SITS, Twist.BOTH_SIT, Twist.SECOND_WILD)) out.add(new PairSpec(type, type, t));
+        }
+        for (String type : List.of("cow", "goat", "axolotl", "camel")) {
+            out.add(new PairSpec(type, type, Twist.SECOND_NOT_READY));
+            out.add(new PairSpec(type, type, Twist.WALL));
+        }
+        // Animals with a brain see 16 blocks. (The others may stroll within reach of each other, which tells nothing.)
+        out.add(new PairSpec("goat", "goat", Twist.FAR));
+        out.add(new PairSpec("axolotl", "axolotl", Twist.FAR));
+        out.add(new PairSpec("horse", "horse", Twist.SECOND_HURT));
+        out.add(new PairSpec("horse", "horse", Twist.SECOND_WILD));
+        out.add(new PairSpec("turtle", "turtle", Twist.EGG));
+        out.add(new PairSpec("panda", "panda", Twist.BAMBOO));
+        out.add(new PairSpec("sniffer", "sniffer", Twist.DIGGING));
+        return out;
+    }
+
+    private static final class Pair {
+        PairSpec spec;
+        net.minecraft.world.entity.animal.Animal first;
+        net.minecraft.world.entity.animal.Animal second;
+        Answer answer;
+    }
+
+    private static final java.util.Map<BlockPos, Pair> PAIRS = new java.util.HashMap<>();
+
+    /** Every other cell in both directions, so animals only find the partner in their own pen. */
+    private static boolean pairCell(BlockPos c) {
+        BlockPos in = c.subtract(region).offset(-4, 0, -4);
+        return in.getX() % (2 * STEP) == 0 && in.getZ() % (2 * STEP) == 0;
+    }
+
+    private static void buildPair(BlockPos c) {
+        if (!pairCell(c) || pairIndex >= PAIR_SPECS.size()) return;
+        // Tame animals leave their pen and appear beside their owner, unless the owner is a spectator.
+        player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+        Pair pair = new Pair();
+        pair.spec = PAIR_SPECS.get(pairIndex++);
+        // A pen of glass around both, long enough for a partner that is far away.
+        boolean far = pair.spec.twist == Twist.FAR;
+        int length = far ? 13 : 5;
+        BlockPos start = c.offset(-2, 1, 0);
+        for (int x = -1; x <= length; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 3; y++) {
+            boolean edge = x == -1 || x == length || Math.abs(z) == 2 || y == 3;
+            if (edge) set(start.offset(x, y, z), Blocks.GLASS.defaultBlockState(), 2 | 16);
+        }
+        if (pair.spec.twist == Twist.WALL) for (int z = -1; z <= 1; z++) for (int y = 0; y <= 2; y++) set(start.offset(2, y, z), Blocks.STONE.defaultBlockState(), 2 | 16);
+        if (pair.spec.twist == Twist.BAMBOO) set(start.offset(2, 0, 1), Blocks.BAMBOO.defaultBlockState(), 2 | 16);
+        pair.first = penned(pair.spec.first, start, pair.spec);
+        pair.second = penned(pair.spec.second, start.offset(far ? length - 1 : 4, 0, 0), pair.spec);
+        if (pair.spec.twist == Twist.EGG) edit(pair.first, tag -> tag.putBoolean("HasEgg", true));
+        if (pair.spec.twist == Twist.SECOND_WILD) {
+            edit(pair.second, tag -> tag.remove("Owner"));
+            if (pair.second instanceof net.minecraft.world.entity.TamableAnimal tamable) tamable.setTame(false, true);
+            if (pair.second instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) horse.setTamed(false);
+        }
+        if (pair.spec.twist == Twist.SECOND_HURT) pair.second.setHealth(pair.second.getMaxHealth() / 2);
+        if (pair.spec.twist == Twist.FIRST_SITS || pair.spec.twist == Twist.BOTH_SIT) sit(pair.first);
+        if (pair.spec.twist == Twist.SECOND_SITS || pair.spec.twist == Twist.BOTH_SIT) sit(pair.second);
+        PAIRS.put(c, pair);
+    }
+
+    private static void sit(Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.TamableAnimal tamable) {
+            tamable.setOrderedToSit(true);
+            tamable.setInSittingPose(true);
+        }
+    }
+
+    private static net.minecraft.world.entity.animal.Animal penned(String type, BlockPos at, PairSpec spec) {
+        net.minecraft.world.entity.animal.Animal animal = (net.minecraft.world.entity.animal.Animal) Mc.entityType(type).create(level);
+        animal.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        // A llama without the strength it gets on spawning crashes the game when it breeds. Others could get a rider.
+        if (animal instanceof net.minecraft.world.entity.animal.horse.Llama) {
+            animal.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.COMMAND, null);
+            animal.setAge(0);
+        }
+        if (animal instanceof net.minecraft.world.entity.TamableAnimal tamable) tamable.tame(player);
+        if (animal instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse) horse.setTamed(true);
+        if (animal instanceof net.minecraft.world.entity.monster.hoglin.Hoglin hoglin) hoglin.setImmuneToZombification(true);
+        animal.setPersistenceRequired();
+        animal.setInvulnerable(true);
+        level.addFreshEntity(animal);
+        return animal;
+    }
+
+    private static void askPair(BlockPos c) {
+        Pair pair = PAIRS.get(c);
+        if (pair == null) return;
+        pair.first.setInLove(player);
+        if (pair.spec.twist != Twist.SECOND_NOT_READY) pair.second.setInLove(player);
+        // Sitting down takes a tick or two once the animal has landed in its pen.
+        if (pair.spec.twist == Twist.FIRST_SITS || pair.spec.twist == Twist.BOTH_SIT) sit(pair.first);
+        if (pair.spec.twist == Twist.SECOND_SITS || pair.spec.twist == Twist.BOTH_SIT) sit(pair.second);
+        if (pair.spec.twist == Twist.DIGGING && pair.first instanceof net.minecraft.world.entity.animal.sniffer.Sniffer sniffer) {
+            // It only lasts a few seconds, so this one is compared right now instead of by waiting for a child.
+            sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.DIGGING);
+            Answer now = AskWhy.explain(player, Target.of(sniffer));
+            if (sniffer.canMate(pair.second) || !now.has("animal.digging")) fail("breeding pairs", c, "a digging sniffer: " + codes(now));
+        }
+        // Sniffers start digging on their own now and then, for a few seconds. Ask about them while they're free.
+        for (Entity one : List.of(pair.first, pair.second)) {
+            if (one instanceof net.minecraft.world.entity.animal.sniffer.Sniffer sniffer) sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.IDLING);
+        }
+        pair.answer = AskWhy.explain(player, Target.of(pair.first));
+    }
+
+    private static void checkPair(BlockPos c) {
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        Pair pair = PAIRS.remove(c);
+        if (pair == null) return;
+        boolean bred = pair.first.getAge() > 0 || pair.first instanceof net.minecraft.world.entity.animal.Turtle && !(pair.spec.twist == Twist.EGG)
+                && (((net.minecraft.world.entity.animal.Turtle) pair.first).hasEgg() || ((net.minecraft.world.entity.animal.Turtle) pair.second).hasEgg());
+        saw(bred ? "bred" : "didn't breed");
+        boolean said = !pair.answer.blocked();
+        if (said != bred) {
+            fail("breeding pairs", c, pair.spec + (bred ? " bred" : " didn't breed") + ", the answer says " + codes(pair.answer));
+        }
+    }
+
+    // ---- saplings ----
+
+    private static void buildSapling(BlockPos c) {
+        BlockPos pos = c.above();
+        set(c, Blocks.DIRT.defaultBlockState(), 2);
+        if (rng.nextInt(3) == 0) {
+            if (rng.nextBoolean()) {
+                set(pos.above(3), Blocks.MANGROVE_LEAVES.defaultBlockState().setValue(BlockStateProperties.PERSISTENT, true), 2);
+                set(pos.above(2), Blocks.MANGROVE_PROPAGULE.defaultBlockState().setValue(BlockStateProperties.HANGING, true)
+                        .setValue(BlockStateProperties.AGE_4, rng.nextInt(5)), 2);
+            } else {
+                set(pos, Blocks.MANGROVE_PROPAGULE.defaultBlockState().setValue(BlockStateProperties.AGE_4, 4), 2);
+            }
+        } else {
+            set(pos, pick(List.of(Blocks.OAK_SAPLING, Blocks.BIRCH_SAPLING, Blocks.SPRUCE_SAPLING, Blocks.CHERRY_SAPLING)).defaultBlockState(), 2);
+        }
+        // Light that doesn't touch the leaves over a hanging one.
+        if (rng.nextInt(2) == 0) {
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 1; y <= 5; y++) {
+                if (y == 5 || Math.abs(x) == 2 || Math.abs(z) == 2) set(c.offset(x, y, z), Blocks.STONE.defaultBlockState(), 2);
+            }
+        }
+    }
+
+    private static void checkSapling(BlockPos c) {
+        BlockPos pos = c.above();
+        if (level.getBlockState(pos).isAir()) pos = c.above(3);
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof net.minecraft.world.level.block.SaplingBlock)) {
+            saw("broke");
+            return;
+        }
+        if (state.getValue(BlockStateProperties.STAGE) == 1) {
+            saw("ready"); // took a step while the batch settled; now it tries for a tree, and whether that fits isn't what this compares
+            return;
+        }
+        Answer answer = AskWhy.explain(player, Target.block(pos, Direction.UP));
+        double chance = PlantCheck.growChance(level, pos);
+        double predicted = answer.blocked() || answer.has("plant.grown") ? 0 : chance;
+        int grew = 0;
+        for (int i = 0; i < TRIES; i++) {
+            set(pos, state, 2 | 16);
+            state.randomTick(level, pos, rng);
+            if (level.getBlockState(pos) != state) grew++;
+        }
+        set(pos, state, 2 | 16);
+        saw(predicted > 0 ? "grows" : "stopped");
+        if (Double.isNaN(predicted) || !agrees(predicted, grew)) {
+            fail("saplings", c, state + " changed on " + grew + " of " + TRIES + " random ticks, the answer expects "
+                    + Math.round(predicted * TRIES) + " " + codes(answer) + " light " + lightAt(pos));
+        }
+    }
+
+    // ---- sugar cane and cactus ----
+
+    private static void buildTall(BlockPos c) {
+        boolean cane = rng.nextBoolean();
+        set(c.below(), Blocks.STONE.defaultBlockState(), 2 | 16); // sand falls through a floor that is one block thick
+        set(c, (cane ? pick(List.of(Blocks.DIRT, Blocks.SAND)) : Blocks.SAND).defaultBlockState(), 2 | 16);
+        if (cane) set(c.north(), Blocks.WATER.defaultBlockState(), 2 | 16);
+        int height = 1 + rng.nextInt(4);
+        for (int y = 1; y <= height; y++) set(c.above(y), (cane ? Blocks.SUGAR_CANE : Blocks.CACTUS).defaultBlockState(), 2 | 16);
+        if (rng.nextInt(3) == 0) set(c.above(height + 1), pick(List.of(Blocks.STONE, Blocks.GLASS, Blocks.WATER, Blocks.TORCH)).defaultBlockState(), 2 | 16);
+        if (rng.nextInt(4) == 0) set(c.above(1 + rng.nextInt(height + 1)).east(), pick(List.of(Blocks.STONE, Blocks.TORCH, Blocks.GLASS)).defaultBlockState(), 2 | 16);
+    }
+
+    private static void checkTall(BlockPos c) {
+        Block block = level.getBlockState(c.above()).getBlock();
+        if (block != Blocks.SUGAR_CANE && block != Blocks.CACTUS) {
+            saw("broke");
+            return;
+        }
+        int height = 1;
+        while (level.getBlockState(c.above(height + 1)).is(block)) height++;
+        BlockPos asked = c.above(1 + rng.nextInt(height));
+        Answer answer = AskWhy.explain(player, Target.block(asked, Direction.NORTH));
+        boolean said = !answer.blocked() && !answer.has("plant.max_height");
+        BlockPos top = c.above(height);
+        for (int i = 0; i < 40 && level.getBlockState(top).is(block); i++) level.getBlockState(top).randomTick(level, top, rng);
+        boolean grew = level.getBlockState(top.above()).is(block);
+        saw(grew ? "grew" : "stopped");
+        if (said != grew) {
+            fail("cane and cactus", c, block.getName().getString() + " " + height + " tall " + (grew ? "grew" : "didn't grow") + " under "
+                    + level.getBlockState(top.above()) + ", the answer says " + codes(answer));
+        }
+    }
+
+    // ---- villagers: food to breed, and restocking ----
+
+    private static final java.util.Map<BlockPos, net.minecraft.world.entity.npc.Villager> VILLAGER_AT = new java.util.HashMap<>();
+
+    private static void buildVillager(BlockPos c) {
+        net.minecraft.world.entity.npc.Villager villager = (net.minecraft.world.entity.npc.Villager) Mc.entityType("villager").create(level);
+        villager.moveTo(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 0, 0);
+        villager.setNoAi(true);
+        villager.setPersistenceRequired();
+        villager.setVillagerData(villager.getVillagerData().setProfession(pick(List.of(net.minecraft.world.entity.npc.VillagerProfession.FARMER,
+                net.minecraft.world.entity.npc.VillagerProfession.NONE, net.minecraft.world.entity.npc.VillagerProfession.NITWIT))));
+        villager.setVillagerXp(1);
+        for (int i = 0; i < rng.nextInt(4); i++) {
+            villager.getInventory().addItem(new net.minecraft.world.item.ItemStack(pick(List.of(net.minecraft.world.item.Items.BREAD,
+                    net.minecraft.world.item.Items.CARROT, net.minecraft.world.item.Items.POTATO, net.minecraft.world.item.Items.BEETROOT,
+                    net.minecraft.world.item.Items.WHEAT)), 1 + rng.nextInt(12)));
+        }
+        long now = level.getGameTime();
+        int restocks = rng.nextInt(3);
+        long last = now - rng.nextInt(16000);
+        int food = rng.nextInt(14);
+        int age = rng.nextInt(4) == 0 ? 3000 : 0;
+        edit(villager, tag -> {
+            tag.putInt("RestocksToday", restocks);
+            tag.putLong("LastRestock", last);
+            tag.putByte("FoodLevel", (byte) food);
+            tag.putInt("Age", age);
+        });
+        for (var offer : villager.getOffers()) if (rng.nextInt(3) == 0) while (!offer.isOutOfStock()) offer.increaseUses();
+        level.addFreshEntity(villager);
+        VILLAGER_AT.put(c, villager);
+    }
+
+    private static void checkVillager(BlockPos c) {
+        net.minecraft.world.entity.npc.Villager villager = VILLAGER_AT.remove(c);
+        Answer answer = AskWhy.explain(player, Target.of(villager));
+        boolean breeds = villager.canBreed();
+        boolean saidBreeds = answer.has("villager.fed") && !answer.has("villager.cooldown") && !answer.has("villager.sleeping");
+        saw(breeds ? "can breed" : "can't breed");
+        if (breeds != saidBreeds) fail("villagers", c, "villager " + (breeds ? "can" : "can't") + " breed, the answer says " + codes(answer));
+        if (!answer.has("villager.sold_out")) return;
+        // A villager that last restocked half a day ago gets its trades back right in this check.
+        boolean restocks = villager.shouldRestock() || villager.getOffers().stream().noneMatch(offer -> offer.isOutOfStock());
+        boolean saidRestocks = answer.has("villager.restock_how");
+        saw(restocks ? "restocks" : "has to wait");
+        if (restocks != saidRestocks) fail("villagers", c, "villager " + (restocks ? "would" : "wouldn't") + " restock, the answer says " + codes(answer));
+    }
+
+    // ---- every block state and every mob there is, other mods' included: asking must never fail ----
+
+    private static void checkEveryBlock(BlockPos c) {
+        if (!c.equals(region.offset(4, 0, 4))) return;
+        BlockPos pos = c.above(2);
+        int asked = 0;
+        for (Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            String problem = null;
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                try {
+                    set(pos, state, 2 | 16);
+                    for (Direction side : List.of(Direction.UP, Direction.NORTH)) AskWhy.explain(player, Target.block(pos, side));
+                    asked++;
+                } catch (Throwable t) {
+                    problem = state + " threw " + t;
+                }
+            }
+            if (problem != null) fail("every block", c, problem);
+        }
+        set(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+        SEEN.put("states asked about", asked);
+    }
+
+    private static void checkEveryMob(BlockPos c) {
+        if (!c.equals(region.offset(4, 0, 4))) return;
+        for (EntityType<?> type : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
+            Entity entity = type.create(level);
+            if (entity == null || entity instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) continue;
+            try {
+                entity.moveTo(c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 0, 0);
+                AskWhy.explain(player, Target.of(entity));
+                saw("asked");
+            } catch (Throwable t) {
+                fail("every mob", c, type + " threw " + t);
+            } finally {
+                entity.discard();
             }
         }
     }

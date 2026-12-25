@@ -45,6 +45,8 @@ public final class ClientConfig {
     public static int backgroundPercent = 85;
     /** Show a picture of the thing in the panel's title row. */
     public static boolean showIcon = true;
+    /** Not a setting: the player has been told that Xaero's Minimap uses the same key, and isn't told again. */
+    public static boolean sharedKeyNoticeShown = false;
 
     private static Path file;
 
@@ -74,6 +76,7 @@ public final class ClientConfig {
         scalePercent = clamp(parseInt(props.getProperty("scalePercent"), 100), 50, 200);
         backgroundPercent = clamp(parseInt(props.getProperty("backgroundPercent"), 85), 0, 100);
         showIcon = parseBool(props.getProperty("showIcon"), true);
+        sharedKeyNoticeShown = parseBool(props.getProperty("sharedKeyNoticeShown"), false);
         save();
     }
 
@@ -90,6 +93,7 @@ public final class ClientConfig {
         out.setProperty("scalePercent", Integer.toString(scalePercent));
         out.setProperty("backgroundPercent", Integer.toString(backgroundPercent));
         out.setProperty("showIcon", Boolean.toString(showIcon));
+        out.setProperty("sharedKeyNoticeShown", Boolean.toString(sharedKeyNoticeShown));
         try {
             Files.createDirectories(file.getParent());
             try (Writer writer = Files.newBufferedWriter(file)) {
@@ -99,7 +103,8 @@ public final class ClientConfig {
                         + "closeWhenLookingAway: close the panel once you look away or walk off (the glow stays). "
                         + "showDetails: show every line at once instead of only the problems. "
                         + "position: top, top_left or top_right. scalePercent: 50 to 200. "
-                        + "backgroundPercent: 0 (see-through) to 100 (solid). showIcon: picture of the thing in the title row.");
+                        + "backgroundPercent: 0 (see-through) to 100 (solid). showIcon: picture of the thing in the title row. "
+                        + "sharedKeyNoticeShown: whether you've been told that Xaero's Minimap uses the same key.");
             }
         } catch (IOException e) {
             AskWhy.LOG.warn("Could not write {}", file, e);
