@@ -59,7 +59,7 @@ Every answer follows the 1.21.1 game, which has a few rules of its own:
 
 Java 21 is needed. `./gradlew build` makes both jars, in `fabric/build/libs` and `neoforge/build/libs`.
 
-`ASKWHY_SELFTEST=1 ./gradlew :fabric:runServer` (or `:neoforge:runServer`) builds test scenes on a real server and checks the answers, then builds about 2,000 random scenes and compares each answer with what the game itself does there. GitHub runs it on every push, on both loaders, with and without Jade, and also joins a server with a real client (`scripts/client-join-test.sh fabric` or `neoforge`).
+`ASKWHY_SELFTEST=1 ./gradlew :fabric:runServer` (or `:neoforge:runServer`) builds test scenes on a real server and checks the answers, then builds about 2,900 random scenes and compares each answer with what the game itself does there. GitHub runs it on every push, on both loaders, with and without Jade, and also joins a server with a real client (`scripts/client-join-test.sh fabric` or `neoforge`).
 
 What changed in each version is in [CHANGELOG.md](CHANGELOG.md), and releasing is described in [RELEASING.md](RELEASING.md). The design notes are in [docs/DESIGN.md](docs/DESIGN.md).
 
