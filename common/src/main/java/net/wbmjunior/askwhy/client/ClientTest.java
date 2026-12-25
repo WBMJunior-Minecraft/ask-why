@@ -1,5 +1,6 @@
 package net.wbmjunior.askwhy.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.wbmjunior.askwhy.AskWhy;
@@ -23,6 +24,7 @@ public final class ClientTest {
     private static final int PLAYERS = Integer.parseInt(System.getenv().getOrDefault("ASKWHY_CLIENTTEST_PLAYERS", "1"));
 
     private static int inWorld;
+    private static boolean toldBefore;
     private static boolean done;
     private static Answer before;
 
@@ -46,6 +48,13 @@ public final class ClientTest {
         if (inWorld == 96 && setup != null) {
             // What the player sees before asking (with Jade installed, its tooltip and Ask Why's short line).
             McClient.screenshot(mc);
+        }
+        if (inWorld == 1) toldBefore = ClientConfig.sharedKeyNoticeShown;
+        if (inWorld == 80) McClient.screenshot(mc);
+        if (inWorld == 85) {
+            String problem = sharedKey(mc);
+            if (problem == null) AskWhy.LOG.info("ASKWHY CLIENTTEST KEY NOTICE PASSED: shown {} times, told before: {}", SharedKey.shown(), toldBefore);
+            else AskWhy.LOG.error("ASKWHY CLIENTTEST FAILED: {}", problem);
         }
         if (inWorld == 100) {
             before = AskWhyClient.current();
@@ -106,5 +115,37 @@ public final class ClientTest {
             done = true;
             mc.stop();
         }
+    }
+
+    /** The notice about Xaero's Minimap's key: with the real mod, or else with a stand-in for its key. Null when it's right. */
+    private static String sharedKey(Minecraft mc) {
+        boolean real = java.util.Arrays.stream(mc.options.keyMappings).anyMatch(k -> k.getName().equals(SharedKey.XAERO_SETTINGS));
+        int expected = real && !toldBefore ? 1 : 0;
+        if (SharedKey.shown() != expected) return "the key notice was shown " + SharedKey.shown() + " times, expected " + expected;
+        if (real) return ClientConfig.sharedKeyNoticeShown ? null : "the key notice wasn't remembered";
+
+        KeyMapping ask = AskWhyClient.ask;
+        InputConstants.Key y = McClient.keyboardKey(AskWhyClient.DEFAULT_KEY);
+        KeyMapping other = new KeyMapping("key.askwhy.test", InputConstants.UNKNOWN.getValue(), ask.getCategory());
+        KeyMapping xaero = new KeyMapping(SharedKey.XAERO_SETTINGS, InputConstants.UNKNOWN.getValue(), ask.getCategory());
+        KeyMapping[] keys = {ask, other, xaero};
+        ClientConfig.sharedKeyNoticeShown = false;
+        other.setKey(y);
+        SharedKey.tellOnce(mc, keys);
+        xaero.setKey(McClient.keyboardKey(InputConstants.KEY_U));
+        SharedKey.tellOnce(mc, keys);
+        other.setKey(InputConstants.UNKNOWN);
+        if (SharedKey.shown() != 0) return "the key notice was shown though Xaero's Minimap uses another key, or none";
+        xaero.setKey(y);
+        SharedKey.tellOnce(mc, keys);
+        SharedKey.tellOnce(mc, keys);
+        xaero.setKey(InputConstants.UNKNOWN);
+        int shown = SharedKey.shown();
+        ClientConfig.load(mc.gameDirectory.toPath().resolve("config"));
+        boolean kept = ClientConfig.sharedKeyNoticeShown;
+        ClientConfig.sharedKeyNoticeShown = toldBefore;
+        ClientConfig.save();
+        if (shown != 1) return "the key notice was shown " + shown + " times for Xaero's key, expected once";
+        return kept ? null : "the key notice would come back after a restart";
     }
 }
