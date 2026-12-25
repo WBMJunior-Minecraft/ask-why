@@ -2,6 +2,7 @@ package net.wbmjunior.askwhy.check;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,6 +15,7 @@ import net.minecraft.world.level.block.CactusBlock;
 import net.minecraft.world.level.block.CocoaBlock;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.MangrovePropaguleBlock;
 import net.minecraft.world.level.block.NetherWartBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.StemBlock;
@@ -68,6 +70,10 @@ public final class PlantCheck implements Check {
             return a.build();
         }
         if (block instanceof CocoaBlock && state.getValue(CocoaBlock.AGE) >= 2) return grown(a);
+        if (hanging(state) && state.getValue(MangrovePropaguleBlock.AGE) >= MangrovePropaguleBlock.MAX_AGE) {
+            a.fine("plant.grown", T.t("plant.propagule_ripe", "Fully grown. Break it and plant it to grow a mangrove"));
+            return a.build();
+        }
 
         if (tickSpeed <= 0) {
             a.blocker("plant.no_ticks", T.t("plant.no_ticks", "Nothing grows: the random tick speed game rule is 0"));
@@ -86,10 +92,17 @@ public final class PlantCheck implements Check {
             } else {
                 fruitSpots(level, pos, ((StemBlockAccessor) stem).askwhy$fruitSupportBlocks(), a);
             }
+        } else if (hanging(state)) {
+            // MangrovePropaguleBlock.randomTick: a hanging one grows every time the game picks it.
+            a.info("plant.propagule_light", T.t("plant.propagule_light", "Mangrove propagules ignore light"));
+            if (tickSpeed > 0) averageTime(a, tickSpeed, 1.0, MangrovePropaguleBlock.MAX_AGE - state.getValue(MangrovePropaguleBlock.AGE));
         } else if (block instanceof SaplingBlock) {
             // SaplingBlock.randomTick: getMaxLocalRawBrightness(pos.above()) >= 9, then a 1 in 7 roll.
+            // MangrovePropaguleBlock.randomTick skips the light.
             int light = level.getMaxLocalRawBrightness(pos.above());
-            if (light < GROW_LIGHT) {
+            if (block instanceof MangrovePropaguleBlock) {
+                a.info("plant.propagule_light", T.t("plant.propagule_light", "Mangrove propagules ignore light"));
+            } else if (light < GROW_LIGHT) {
                 a.blocker("plant.dark", T.t("plant.sapling_dark", "Too dark: light above it is %s right now, saplings need 9 (they also stop at night)", light));
             } else {
                 a.fine("plant.light", T.t("plant.light_ok", "Light %s, enough to grow", light));
@@ -119,7 +132,14 @@ public final class PlantCheck implements Check {
             a.info("plant.cocoa", T.t("plant.cocoa", "Cocoa ignores light; it only needs its jungle log"));
             if (tickSpeed > 0) averageTime(a, tickSpeed, 0.2, 2 - state.getValue(CocoaBlock.AGE));
         }
+        if (!BuiltInRegistries.BLOCK.getKey(block).getNamespace().equals("minecraft")) {
+            a.info("plant.modded", T.t("plant.modded", "It's from another mod, which can add rules of its own. These are the game's usual ones"));
+        }
         return a.build();
+    }
+
+    private static boolean hanging(BlockState state) {
+        return state.getBlock() instanceof MangrovePropaguleBlock && state.getValue(MangrovePropaguleBlock.HANGING);
     }
 
     private static Answer grown(Answer.Builder a) {
@@ -147,11 +167,11 @@ public final class PlantCheck implements Check {
 
     private static void farmlandUnder(ServerLevel level, BlockPos pos, Answer.Builder a) {
         BlockState below = level.getBlockState(pos.below());
-        if (below.getBlock() instanceof FarmlandBlock) {
+        if (below.getBlock() instanceof FarmlandBlock && below.hasProperty(FarmlandBlock.MOISTURE)) {
             if (below.getValue(FarmlandBlock.MOISTURE) > 0) {
                 a.fine("plant.wet", T.t("plant.wet", "The farmland under it is wet"));
             } else {
-                Block crop = level.getBlockState(pos).getBlock();
+                BlockState crop = level.getBlockState(pos);
                 double slower = chancePerTick(crop, level, pos, true) / chancePerTick(crop, level, pos, false);
                 a.slows("plant.dry", T.t("plant.dry", "The farmland under it is dry, so it grows about %s times slower than it would on wet farmland. Water within 4 blocks keeps it wet",
                         Math.round(slower * 10) / 10.0));
@@ -160,15 +180,27 @@ public final class PlantCheck implements Check {
     }
 
     /**
-     * CropBlock.getGrowthSpeed, copied because vanilla keeps it protected. Each random tick a crop
-     * grows with chance 1 / (floor(25 / speed) + 1).
+     * CropBlock.getGrowthSpeed itself. Each loader fills this in, because the two have it with different
+     * parameters: NeoForge's asks each block whether it works as wet farmland, so other mods' soil counts.
      */
-    static float growthSpeed(Block type, ServerLevel level, BlockPos pos) {
-        return growthSpeed(type, level, pos, false);
+    public interface GrowthSpeed {
+        float of(BlockState crop, ServerLevel level, BlockPos pos);
     }
 
-    /** As above; with {@code allWet} it counts all the farmland under and around the crop as wet, as water nearby would make it. */
-    static float growthSpeed(Block type, ServerLevel level, BlockPos pos, boolean allWet) {
+    public static GrowthSpeed game = (crop, level, pos) -> copiedSpeed(crop.getBlock(), level, pos, false);
+
+    /**
+     * How fast a crop grows here: each random tick it grows with chance 1 / (floor(25 / speed) + 1).
+     * With {@code allWet}, as if all the farmland under and around it were wet, as water nearby would make it.
+     */
+    static float growthSpeed(BlockState crop, ServerLevel level, BlockPos pos, boolean allWet) {
+        float now = game.of(crop, level, pos);
+        if (!allWet) return now;
+        return now * copiedSpeed(crop.getBlock(), level, pos, true) / copiedSpeed(crop.getBlock(), level, pos, false);
+    }
+
+    /** CropBlock.getGrowthSpeed written out, to work out how much wet farmland would help. */
+    private static float copiedSpeed(Block type, ServerLevel level, BlockPos pos, boolean allWet) {
         float speed = 1.0F;
         BlockPos below = pos.below();
         for (int xx = -1; xx <= 1; xx++) {
@@ -204,10 +236,13 @@ public final class PlantCheck implements Check {
 
     /**
      * The chance per random tick that the answer's growth times are based on, for plants that grow in steps,
-     * or NaN for others (saplings, cane, cactus). The self-test compares it with the game's own randomTick.
+     * or NaN for others (cane, cactus). The self-test compares it with the game's own randomTick.
      */
     public static double growChance(ServerLevel level, BlockPos pos) {
-        Block block = level.getBlockState(pos).getBlock();
+        BlockState state = level.getBlockState(pos);
+        Block block = state.getBlock();
+        if (hanging(state)) return 1.0;
+        if (block instanceof SaplingBlock) return 1.0 / 7.0;
         if (block instanceof CropBlock || block instanceof StemBlock) return chancePerTick(level, pos);
         if (block instanceof NetherWartBlock) return 0.1;
         if (block instanceof SweetBerryBushBlock || block instanceof CocoaBlock) return 0.2;
@@ -216,11 +251,12 @@ public final class PlantCheck implements Check {
 
     /** The chance that one random tick grows the crop or stem at {@code pos} one step. */
     public static double chancePerTick(ServerLevel level, BlockPos pos) {
-        return chancePerTick(level.getBlockState(pos).getBlock(), level, pos, false);
+        return chancePerTick(level.getBlockState(pos), level, pos, false);
     }
 
-    private static double chancePerTick(Block block, ServerLevel level, BlockPos pos, boolean allWet) {
-        double chance = 1.0 / ((int) (25.0F / growthSpeed(block, level, pos, allWet)) + 1);
+    private static double chancePerTick(BlockState crop, ServerLevel level, BlockPos pos, boolean allWet) {
+        Block block = crop.getBlock();
+        double chance = 1.0 / ((int) (25.0F / growthSpeed(crop, level, pos, allWet)) + 1);
         // BeetrootBlock and TorchflowerCropBlock pass on only 2 of every 3 random ticks.
         if (block instanceof net.minecraft.world.level.block.BeetrootBlock
                 || block instanceof net.minecraft.world.level.block.TorchflowerCropBlock) chance *= 2.0 / 3.0;
@@ -232,7 +268,7 @@ public final class PlantCheck implements Check {
             a.slows("plant.crowded", T.t("plant.crowded",
                     "The same crop on a corner, or on both an east or west side and a north or south side, halves its speed. Single rows, or rows with a different crop or a gap between them, grow faster"));
         }
-        double chance = chancePerTick(block, level, pos, false);
+        double chance = chancePerTick(level, pos);
         if (tickSpeed > 0) averageTime(a, tickSpeed, chance, stagesLeft);
     }
 

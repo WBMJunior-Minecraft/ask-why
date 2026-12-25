@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.level.ServerPlayer;
 import net.wbmjunior.askwhy.AskWhy;
+import net.wbmjunior.askwhy.check.PlantCheck;
 import net.wbmjunior.askwhy.network.AnswerPayload;
 import net.wbmjunior.askwhy.network.AskPayload;
 import net.wbmjunior.askwhy.network.Network;
@@ -20,6 +21,7 @@ public final class AskWhyFabric implements ModInitializer {
         PayloadTypeRegistry.serverboundPlay().register(AskPayload.TYPE, AskPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AnswerPayload.TYPE, AnswerPayload.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(AskPayload.TYPE, (payload, context) -> AskWhy.ask(context.player(), false));
+        PlantCheck.game = GameGrowthSpeed::of;
         Network.Holder.instance = new Network() {
             @Override
             public boolean canReceive(ServerPlayer player) {
