@@ -12,6 +12,7 @@ First release. Look at something that isn't working and press **Y**: Ask Why tel
 - A small panel at the top of the screen with a picture, the name and a coloured working, slowed or not working line. Press Y again for every detail. Hold Y to keep it up.
 - Settings from Mod Menu on Fabric or the Mods list on NeoForge.
 - Optional Jade line: with Jade installed, Jade's tooltip shows one short Ask Why line, like "✖ Only at night  Y for why".
+- With Xaero's Minimap installed, a one-time chat message says when both mods use the same key (Y by default) and where to change it.
 - Runs on the server, so the answers match the world. Players without the mod can use `/askwhy`.
 - Minecraft 26.1 to 26.4 (26.4.1 included), on Fabric and NeoForge. Each Minecraft version has its own jar.
 
