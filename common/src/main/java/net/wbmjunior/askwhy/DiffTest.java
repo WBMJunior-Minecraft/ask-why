@@ -914,7 +914,10 @@ final class DiffTest {
             sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.DIGGING);
             Answer now = AskWhy.explain(player, Target.of(sniffer));
             if (sniffer.canMate(pair.second) || !now.has("animal.digging")) fail("breeding pairs", c, "a digging sniffer: " + codes(now));
-            sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.IDLING);
+        }
+        // Sniffers start digging on their own now and then, for a few seconds. Ask about them while they're free.
+        for (Entity one : List.of(pair.first, pair.second)) {
+            if (one instanceof net.minecraft.world.entity.animal.sniffer.Sniffer sniffer) sniffer.transitionTo(net.minecraft.world.entity.animal.sniffer.Sniffer.State.IDLING);
         }
         pair.answer = AskWhy.explain(player, Target.of(pair.first));
     }
