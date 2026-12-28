@@ -6,6 +6,8 @@
   "mixins": [
     "AbstractVillagerAccessor",
     "DiodeBlockInvoker",
+    "FarmBlockInvoker",
+    "SnifferInvoker",
     "VillagerAccessor"
   ],
   "client": [

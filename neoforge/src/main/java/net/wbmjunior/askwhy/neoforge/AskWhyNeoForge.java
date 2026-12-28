@@ -12,6 +12,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.wbmjunior.askwhy.AskWhy;
+import net.wbmjunior.askwhy.check.PlantCheck;
 import net.wbmjunior.askwhy.client.AskWhyClient;
 import net.wbmjunior.askwhy.network.AnswerPayload;
 import net.wbmjunior.askwhy.network.AskPayload;
@@ -28,6 +29,7 @@ public final class AskWhyNeoForge {
                     if (context.player() instanceof ServerPlayer player) AskWhy.ask(player, false);
                 })
                 .playToClient(AnswerPayload.TYPE, AnswerPayload.STREAM_CODEC, (payload, context) -> AskWhyClient.onAnswer(payload)));
+        PlantCheck.game = GameGrowthSpeed::of;
         Network.Holder.instance = new Network() {
             @Override
             public boolean canReceive(ServerPlayer player) {

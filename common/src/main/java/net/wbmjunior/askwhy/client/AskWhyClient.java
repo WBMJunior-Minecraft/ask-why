@@ -79,6 +79,7 @@ public final class AskWhyClient {
         askedFrom = null;
         askedLook = null;
         GLOWING.clear();
+        SharedKey.leftWorld();
     }
 
     static int showTicks() {
@@ -157,6 +158,7 @@ public final class AskWhyClient {
             expanded = false;
         }
         if (answer == null && glowTicksLeft == 0 && !GLOWING.isEmpty()) GLOWING.clear();
+        SharedKey.tick(mc);
         if (ClientTest.enabled()) ClientTest.tick(mc);
         if (!holding()) pressUsed = false;
         while (ask != null && ask.consumeClick()) {
