@@ -51,6 +51,7 @@ Players without the mod can type `/askwhy` on a server that has it, and get the 
 
 ## Good to know
 
+- Xaero's Minimap also uses **Y**, for its settings. If you have both, Ask Why tells you once in chat; please pick another key for one of them in Options, Controls, Key Binds.
 - Ask Why knows the vanilla rules. Modded crops and machines aren't covered, and an answer can be wrong where another mod changes a vanilla rule.
 
 ## Thank you

@@ -44,6 +44,7 @@ Jade is optional. When it's installed, Jade's tooltip gets one short Ask Why lin
 
 ## Good to know
 
+- Xaero's Minimap also uses **Y**, for its settings. If you have both, Ask Why tells you once in chat; please pick another key for one of them in Options, Controls, Key Binds.
 - Ask Why never changes how the game works, and it never tells you things you couldn't find out yourself. There's no X-ray, and no peeking at future random rolls.
 - It knows the vanilla rules. Modded crops and machines aren't covered, and an answer can be wrong where another mod changes a vanilla rule.
 
